@@ -195,3 +195,8 @@ details summary { cursor: pointer; font-family: var(--pixel); font-size: 9px; pa
 .tasto-stirpe input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .tasto-stirpe:has(input:checked) { color: #fff; text-shadow: 2px 2px 0 #0b0e20; background: var(--ceruleo); box-shadow: inset -3px -3px 0 #175a95, inset 3px 3px 0 #5fb4ff; outline: 3px solid #f0c040; outline-offset: 2px; }
 .tasto-stirpe:has(input:focus-visible) { outline: 3px dashed #f0c040; outline-offset: 2px; }
+.mappa { display: grid; grid-template-columns: 18px repeat(8, 1fr); gap: 3px; margin: 10px 0; }
+.mappa .int { font-family: var(--pixel); font-size: 8px; color: #7a6c58; display: flex; align-items: center; justify-content: center; }
+.casella { aspect-ratio: 1; padding: 0; display: flex; align-items: center; justify-content: center; background: #e8dcc0; border: 2px solid #c9b994; box-shadow: none; }
+button.casella:hover { background: #f4e8cc; }
+.casella.qui { background: #f0c040; border-color: #1a1426; }

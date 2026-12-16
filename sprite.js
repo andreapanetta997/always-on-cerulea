@@ -40,6 +40,18 @@ const ENERGIA = [
   '...K...',
 ];
 export const cuore = (pieno) => pixelArt(CUORE, pieno ? { K, R: '#e84048', W: '#ffd0d0' } : { K, R: '#3a3f66', W: '#4a5080' }, 4, 'pix');
+const SEGNAPOSTO = [
+  '..KKK..',
+  '.KRRRK.',
+  'KRRWRRK',
+  'KRWRRRK',
+  'KRRRRRK',
+  '.KRRRK.',
+  '..KRK..',
+  '..KRK..',
+  '...K...',
+];
+export const segnaposto = () => pixelArt(SEGNAPOSTO, { K, R: '#e84048', W: '#ffd0d0' }, 3, 'pix');
 export const energia = (piena) => pixelArt(ENERGIA, piena ? { K, G: '#3ddc84', g: '#1f9a58', W: '#d8ffe8' } : { K, G: '#3a3f66', g: '#30345a', W: '#4a5080' }, 4, 'pix');
 
 // ---------- Sprite eroe: PNG a strati in /sprite/<stirpe>/ ----------

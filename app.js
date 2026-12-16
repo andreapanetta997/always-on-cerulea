@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, spriteEroe, disegnaSprite } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, disegnaSprite } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -130,6 +130,7 @@ async function apriCampagna(id) {
   S.canale = sb.channel('c-' + id)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'heroes', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
 }
 
@@ -300,10 +301,11 @@ function vistaCampagna() {
   const mio = mioEroe();
   const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length : 0;
   const tabs = m
-    ? [['eventi', 'Eventi', daRisolvere], ['eroi', 'Eroi'], ['diario', 'Diario'], ['opzioni', 'Altro']]
-    : [['avventure', 'Avventure', nuovi], ['scheda', 'Scheda'], ['dadi', 'Dadi'], ['opzioni', 'Altro']];
+    ? [['eventi', 'Eventi', daRisolvere], ['eroi', 'Eroi'], ['mappa', 'Mappa'], ['diario', 'Diario'], ['opzioni', 'Altro']]
+    : [['avventure', 'Avventure', nuovi], ['scheda', 'Scheda'], ['mappa', 'Mappa'], ['dadi', 'Dadi'], ['opzioni', 'Altro']];
   let corpo = '';
-  if (m) {
+  if (S.tab === 'mappa') corpo = tabMappa();
+  else if (m) {
     corpo = S.tab === 'eroi' ? tabEroiMaster() : S.tab === 'diario' ? tabDiario() : S.tab === 'opzioni' ? tabOpzioni() : tabEventiMaster();
   } else {
     if (!mio) corpo = `<div class="box vuoto-stato">Non hai un eroe in questa campagna.</div>`;
@@ -470,6 +472,24 @@ async function aggiornaEroe(id, patch) {
 }
 
 // ---- Giocatore: dadi ----
+// ---- Mappa: griglia A-H × 1-8 come la mappa del mondo di superficie del manuale ----
+function tabMappa() {
+  const m = isMaster(), pos = S.c.posizione;
+  const caselle = [...'ABCDEFGH'].map((r) => `<div class="int">${r}</div>${[1, 2, 3, 4, 5, 6, 7, 8].map((c) => {
+    const id = r + c, qui = id === pos, dentro = qui ? segnaposto() : '';
+    const aria = `Casella ${id}${qui ? ', il gruppo è qui' : ''}`;
+    return m ? `<button class="casella ${qui ? 'qui' : ''}" data-act="posizione" data-pos="${id}" aria-label="${aria}">${dentro}</button>`
+      : `<div class="casella ${qui ? 'qui' : ''}" role="img" aria-label="${aria}">${dentro}</div>`;
+  }).join('')}`).join('');
+  return `<div class="box pergamena">
+    <h2 style="margin-top:0">Mappa del mondo di superficie</h2>
+    <p>${pos ? `Il gruppo si trova in <b>${pos}</b>.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
+    <div class="mappa"><div></div>${[1, 2, 3, 4, 5, 6, 7, 8].map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
+    ${m ? `<p class="small muted">Tocca una casella per spostare il segnaposto del gruppo.</p>
+      ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
+  </div>`;
+}
+
 function tabDadi(eroe) {
   const m = S.dadi.mod;
   const u = S.dadi.ultimo;
@@ -859,6 +879,14 @@ const azioni = {
     }
     imposta(campo, nuovo);
     anteprimaEroe();
+  },
+  posizione: async (el) => {
+    const pos = el.dataset.pos || null;
+    if (pos === S.c.posizione) return;
+    const { error } = await sb.from('campaigns').update({ posizione: pos }).eq('id', S.c.id);
+    if (error) return errore(error);
+    S.c.posizione = pos; render();
+    toast(pos ? `Il gruppo ora è in ${pos}` : 'Segnaposto tolto');
   },
   'elimina-campagna': async (el) => {
     const nome = S.c.name;
