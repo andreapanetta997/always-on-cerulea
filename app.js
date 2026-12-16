@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, spriteEroe } from './sprite.js';
+import { cuore, energia, spriteEroe, disegnaSprite } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -10,6 +10,11 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const app = document.getElementById('app');
+// Disegna ogni sprite eroe appena compare nella pagina
+new MutationObserver(() => app.querySelectorAll('canvas[data-eroe]:not([data-fatto])').forEach((c) => {
+  c.dataset.fatto = '1';
+  disegnaSprite(c, D.COLORI_STIRPE).catch((e) => console.warn('Sprite mancante', e));
+})).observe(app, { childList: true, subtree: true });
 const S = {
   user: null, profile: null,
   campagne: [],          // [{...campaign, ruolo, eroe}]
@@ -249,6 +254,14 @@ function vistaCreaEroe(codice) {
     <label>Stirpe</label>
     <select name="stirpe" data-act-change="anteprima-eroe">${st.map((s) => `<option>${s}</option>`).join('')}</select>
     <p class="small muted" id="desc-stirpe"></p>
+    <label>Aspetto</label>
+    <div class="attributi">
+      ${[['tipo', 'Tipo', 2], ['acconciatura', 'Acconciatura', 3], ['corporatura', 'Corporatura', 3]].map(([k, nome, n]) => `
+        <div><label style="margin:0" class="small">${nome}</label>
+        <select name="${k}" data-act-change="anteprima-eroe">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}">Tipo ${i + 1}</option>`).join('')}</select></div>`).join('')}
+    </div>
+    <label>Colore</label>
+    <div class="colori" id="scelta-colore"></div>
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
     <div class="attributi">
       ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => `
@@ -259,14 +272,12 @@ function vistaCreaEroe(codice) {
     <label>Oggetto speciale</label>
     <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
     <button type="button" class="icona secondario" data-act="dado-campo" data-campo="oggetto" data-lista="OGGETTI" title="Tira l'oggetto">🎲</button></div>
-    <div class="row" style="gap:12px">
-      <div class="grow"><label>Capelli</label><select name="capelli" data-act-change="anteprima-eroe">${D.COLORI.map((c) => `<option>${c}</option>`).join('')}</select></div>
-      <div class="grow"><label>Abiti</label><select name="abiti" data-act-change="anteprima-eroe">${D.COLORI.map((c) => `<option ${c === 'Verdi' ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    </div>
     <p class="small muted">Partirai con 3 cuori, 3 energie, 15 gemme, una borsa piccola (4 slot) e l'arma della tua stirpe.</p>
     <button class="full" type="submit">Entra a Cerulea</button>
   </form>`;
 }
+
+const aspettoDa = (f) => ({ tipo: +f.tipo.value, acconciatura: +f.acconciatura.value, corporatura: +f.corporatura.value, colore: +f.colore.value });
 
 function anteprimaEroe() {
   const f = document.querySelector('[data-form="crea-eroe"]');
@@ -275,7 +286,11 @@ function anteprimaEroe() {
   const v = (k) => +f[k].value + (s.mod[k] || 0);
   const somma = [+f.forza.value, +f.coraggio.value, +f.intuito.value].sort().join();
   document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
-  if (SPRITE_EROI) document.getElementById('sprite-anteprima').innerHTML = spriteEroe({ stirpe: f.stirpe.value, capelli: f.capelli.value, abiti: f.abiti.value }, 4);
+  const colore = +(f.colore?.value || 1);
+  document.getElementById('scelta-colore').innerHTML = D.COLORI_STIRPE[f.stirpe.value].map((c, i) => `
+    <label class="colore" style="background:${c}" title="Colore ${i + 1}"><input type="radio" name="colore" value="${i + 1}"
+      ${i + 1 === colore ? 'checked' : ''} data-act-change="anteprima-eroe" aria-label="Colore ${i + 1}"></label>`).join('');
+  if (SPRITE_EROI) document.getElementById('sprite-anteprima').innerHTML = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 4);
   document.getElementById('anteprima-attributi').innerHTML = somma !== '1,2,3'
     ? '<span class="chip neg">Usa ogni valore (3, 2, 1) una sola volta</span>'
     : `Valori finali: <b>Forza ${v('forza')}</b> · <b>Coraggio ${v('coraggio')}</b> · <b>Intuito ${v('intuito')}</b>`;
@@ -423,7 +438,7 @@ function schedaEroe(h, modificabile) {
   const st = D.STIRPI[h.stirpe];
   return `<div class="box">
     <div class="row" style="flex-wrap:nowrap;gap:14px">${SPRITE_EROI ? spriteEroe(h, 2) : ''}<div><h2 style="margin:0 0 4px">${esc(h.name)}</h2>
-      <span class="muted small">${esc(h.stirpe)} · capelli ${esc((h.capelli || '').toLowerCase())}, abiti ${esc((h.abiti || '').toLowerCase())} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
+      <span class="muted small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
     <p class="small">✨ ${esc(st?.speciale || '')}</p>
     <div class="row spread" style="margin-top:10px"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>
       ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="-1" aria-label="perdi cuore">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="1" aria-label="recupera cuore">+</button></div>` : ''}</div>
@@ -881,7 +896,7 @@ const forms = {
     const { error } = await sb.rpc('unisciti_campagna', {
       p_code: f.codice.value, p_nome: f.nome.value.trim(), p_stirpe: f.stirpe.value,
       p_forza: vals[0] + (st.mod.forza || 0), p_coraggio: vals[1] + (st.mod.coraggio || 0), p_intuito: vals[2],
-      p_oggetti: [st.arma, f.oggetto.value], p_capelli: f.capelli.value, p_abiti: f.abiti.value,
+      p_oggetti: [st.arma, f.oggetto.value], p_aspetto: aspettoDa(f),
     });
     if (error) throw error;
     await caricaCampagne();

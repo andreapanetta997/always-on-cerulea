@@ -141,18 +141,38 @@ Poi apri http://localhost:5173. Attenzione: l'app locale usa lo **stesso databas
 - Sprite degli eroi: bozza disegnata in codice, da sostituire con gli sprite fatti da te.
 - Correzione del controllo dei caratteri dell'username: sul sito attuale il browser lo ignora.
 
-### Sprite fatti con un programma esterno
-- **Formato consigliato:** PNG con sfondo trasparente, un file per stirpe (es. `sprite/elfo.png`, `sprite/aviano.png`, ...).
-- **Dimensioni:** tutti con le stesse dimensioni e i piedi alla stessa altezza. Va bene ad esempio 32×48 px; l'app li ingrandisce senza sfocarli (`image-rendering: pixelated`).
-- **Colori:** se vuoi che capelli e abiti cambino colore in base alla scheda, disegna quelle zone con una tavolozza fissa e riconoscibile, che l'app può sostituire. Ad esempio:
-  - capelli: tre toni di magenta puro;
-  - abiti: tre toni di ciano puro.
+### Sprite degli eroi: come prepararli
+Nella creazione dell'eroe si scelgono **Tipo** (1–2), **Acconciatura** (1–3), **Corporatura** (1–3) e **Colore** (1–8, una tavolozza diversa per stirpe).
+L'aspetto è salvato nella colonna `aspetto` dell'eroe. Capelli e Abiti del manuale non si scelgono più.
 
-  Altrimenti si usano gli sprite così come sono, con colori fissi per stirpe.
-- **Integrazione:** basta sostituire `spriteEroe()` in `sprite.js` con un'immagine `<img>`; scheda e creazione eroe la usano già nei punti giusti.
+**File**, uno strato sopra l'altro, nella cartella `sprite/<stirpe>/` (`elfo`, `aviano`, `geone`, `acquariano`, `piantide`):
+
+| File | Cosa contiene | Quanti |
+|---|---|---|
+| `corpo-<tipo>-<corporatura>.png` | il personaggio intero **senza capelli** (testa "calva" sotto la chioma) | 2 × 3 = 6 |
+| `capelli-<tipo>-<acconciatura>.png` | **solo** la chioma, sfondo trasparente | 2 × 3 = 6 |
+
+Esempio: un Elfo di Tipo 2, Acconciatura 3, Corporatura 1 usa `sprite/elfo/corpo-2-1.png` con sopra `sprite/elfo/capelli-2-3.png`.
+
+**Regole:**
+- Tutti i PNG della stessa stirpe hanno **le stesse dimensioni**, e i capelli sono allineati alla testa del corpo. I segnaposto sono 36×51; puoi usare un'altra misura, purché uguale per tutti i file della stirpe.
+- Sfondo trasparente, nessuna sfumatura o antialiasing: pixel pieni.
+- **Zona Colore:** le parti che devono cambiare col Colore scelto vanno disegnate esattamente con questi 4 magenta, e l'app li sostituisce con la tonalità scelta:
+
+  | Ruolo | Colore |
+  |---|---|
+  | luce | `#ff80ff` |
+  | base | `#ff00ff` |
+  | ombra | `#b000b0` |
+  | ombra scura | `#700070` |
+
+  Tutto il resto resta com'è. Nei segnaposto la zona Colore è la chioma per Elfo, Aviano e Piantide, il masso per il Geone e la pelle per l'Acquariano.
+- Gli 8 colori di ogni stirpe sono in `data.js` (`COLORI_STIRPE`) e si possono cambiare liberamente.
+
+Per caricarli basta sostituire i file in `sprite/` con lo stesso nome. Gli attuali sono segnaposto generati in automatico dai miei disegni: servono a vedere la struttura, non come stile finale.
 
 ### Prima della prossima pubblicazione
-- Aggiornare la versione della cache in `sw.js` (ora `always-on-cerulea-v3`), così i telefoni scaricano i file nuovi.
+- Aggiornare la versione della cache in `sw.js` (ora `always-on-cerulea-v5`), così i telefoni scaricano i file nuovi.
 - Controllare la scheda e la creazione dell'eroe su un telefono vero.
 
 ### Dati reali da non toccare
