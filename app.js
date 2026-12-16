@@ -3,7 +3,7 @@ import * as D from './data.js';
 import { cuore, energia, spriteEroe } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
-const SPRITE_EROI = false;
+const SPRITE_EROI = true;
 
 const SUPABASE_URL = 'https://haztqbqjxcajbwgvdhvg.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhenRxYnFqeGNhamJ3Z3ZkaHZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NDQ2ODIsImV4cCI6MjExMzAyMDY4Mn0.tj1U9ZC6YKpdSNH3VTQDMbcjxweUARS5M50KCzwDzZY';
