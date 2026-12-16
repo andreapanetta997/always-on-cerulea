@@ -687,7 +687,10 @@ function tabOpzioni() {
   </div>
   <div class="box"><h2 style="margin-top:0">Profilo</h2>
     <form class="row" data-form="profilo"><input name="nome" value="${esc(S.profile?.display_name)}" class="grow" maxlength="40"><button class="mini" type="submit">Salva</button></form>
-    <p></p><button class="link" data-act="esci">Esci dall'account</button></div>`;
+    <p></p><button class="link" data-act="esci">Esci dall'account</button></div>
+  ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Elimina campagna</h2>
+    <p class="small">Cancella per sempre la campagna con tutti gli eroi, le avventure e il diario. Non si può annullare.</p>
+    <button class="full pericolo" data-act="elimina-campagna">Elimina "${esc(S.c.name)}"</button></div>` : ''}`;
 }
 
 const b64ToUint8 = (b64) => {
@@ -848,6 +851,18 @@ const azioni = {
     const { error } = await sb.from('campaigns').update({ ultima_sessione: ora }).eq('id', S.c.id);
     if (error) return errore(error);
     S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
+  },
+  'elimina-campagna': async (el) => {
+    const nome = S.c.name;
+    const scritto = prompt(`Eliminare per sempre la campagna con tutti gli eroi e le avventure?\nPer confermare scrivi il nome della campagna: ${nome}`);
+    if (scritto == null) return;
+    if (scritto.trim() !== nome.trim()) return toast('Il nome non corrisponde: campagna non eliminata.', true);
+    el.disabled = true;
+    const { data, error } = await sb.from('campaigns').delete().eq('id', S.c.id).select('id');
+    if (error || !data?.length) { el.disabled = false; return error ? errore(error) : toast('Non è stato possibile eliminarla.', true); }
+    toast(`Campagna "${nome}" eliminata.`);
+    await caricaCampagne();
+    vai('#/');
   },
   condividi: async () => {
     const testo = `Unisciti alla mia campagna su Always On Cerulea! Apri ${location.origin}, crea un account e usa il codice ${S.c.join_code}`;
