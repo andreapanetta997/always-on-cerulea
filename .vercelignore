@@ -1,0 +1,6 @@
+﻿.env*
+.vercel
+.gitignore
+LEGGIMI.md
+anteprima.html
+RIEPILOGO.md

@@ -1,0 +1,938 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import * as D from './data.js';
+import { cuore, energia, spriteEroe } from './sprite.js';
+
+// shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
+const SPRITE_EROI = false;
+
+const SUPABASE_URL = 'https://haztqbqjxcajbwgvdhvg.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhenRxYnFqeGNhamJ3Z3ZkaHZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NDQ2ODIsImV4cCI6MjExMzAyMDY4Mn0.tj1U9ZC6YKpdSNH3VTQDMbcjxweUARS5M50KCzwDzZY';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const app = document.getElementById('app');
+const S = {
+  user: null, profile: null,
+  campagne: [],          // [{...campaign, ruolo, eroe}]
+  c: null,               // campagna aperta
+  eroi: [], profili: {}, eventi: [], segreti: {},
+  tab: null,
+  editor: null,          // bozza nuovo evento (master)
+  risolvi: {},           // bozze di risoluzione per evento
+  authMode: 'login',
+  dadi: { mod: 0, ultimo: null },
+  canale: null,
+  daRidisegnare: false,
+};
+
+// ---------- utilità ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const d4 = () => 1 + Math.floor(Math.random() * 4);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let toastT;
+function toast(msg, errore = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show' + (errore ? ' errore' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => (t.className = ''), 3200);
+}
+function errore(e) {
+  console.error(e);
+  const m = e?.message || String(e);
+  const traduzioni = {
+    'Invalid login credentials': 'Username o password errati.',
+    'User already registered': 'Questo username è già preso.',
+    'Password should be at least 6 characters.': 'La password deve avere almeno 6 caratteri.',
+    'Email not confirmed': 'Account non attivo: in Supabase va disattivata la conferma email.',
+  };
+  toast(traduzioni[m] || m, true);
+}
+const quando = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso), ora = new Date();
+  const giorno = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const g = Math.round((giorno(ora) - giorno(d)) / 86400000); // giorni di calendario, non ore
+  const hh = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  if (g === 0) return 'oggi ' + hh;
+  if (g === 1) return 'ieri ' + hh;
+  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' ' + hh;
+};
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isMaster = () => S.c && S.user && S.c.master_id === S.user.id;
+const mioEroe = () => S.eroi.find((h) => h.player_id === S.user?.id);
+const eroeDi = (id) => S.eroi.find((h) => h.id === id);
+
+async function notifica(event_id, tipo) {
+  try { await sb.functions.invoke('notifica', { body: { action: 'evento', event_id, tipo } }); }
+  catch (e) { console.warn('notifica non inviata', e); }
+}
+
+// ---------- routing ----------
+function vai(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+window.addEventListener('hashchange', () => route());
+
+async function route() {
+  if (!S.user) return render();
+  const [, sez, id, tab] = (location.hash || '#/').split('/');
+  if (sez === 'c' && id) {
+    if (!S.c || S.c.id !== id) await apriCampagna(id);
+    if (!S.c) return vai('#/');
+    S.tab = tab || (isMaster() ? 'eventi' : 'avventure');
+  } else {
+    chiudiCampagna();
+    if (sez !== 'eroe') await caricaCampagne();
+  }
+  render();
+}
+
+// ---------- dati ----------
+async function caricaProfilo() {
+  const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
+  S.profile = data;
+}
+
+async function caricaCampagne() {
+  const [{ data: cs, error }, { data: hs }] = await Promise.all([
+    sb.from('campaigns').select('*').order('created_at', { ascending: false }),
+    sb.from('heroes').select('*').eq('player_id', S.user.id),
+  ]);
+  if (error) return errore(error);
+  const ids = (cs || []).map((c) => c.id);
+  let pendenti = {};
+  if (ids.length) {
+    const { data: ev } = await sb.from('events').select('campaign_id,stato,hero_id').in('campaign_id', ids).neq('stato', 'risolto');
+    for (const e of ev || []) {
+      const c = cs.find((x) => x.id === e.campaign_id);
+      const mio = (hs || []).some((h) => h.id === e.hero_id);
+      const conta = c.master_id === S.user.id ? e.stato === 'risposto' : (mio && e.stato === 'in_attesa');
+      if (conta) pendenti[e.campaign_id] = (pendenti[e.campaign_id] || 0) + 1;
+    }
+  }
+  S.campagne = (cs || []).map((c) => ({
+    ...c,
+    ruolo: c.master_id === S.user.id ? 'master' : 'giocatore',
+    eroe: (hs || []).find((h) => h.campaign_id === c.id),
+    pendenti: pendenti[c.id] || 0,
+  }));
+}
+
+async function apriCampagna(id) {
+  const { data: c, error } = await sb.from('campaigns').select('*').eq('id', id).maybeSingle();
+  if (error || !c) { toast('Campagna non trovata', true); S.c = null; return; }
+  S.c = c; S.editor = null; S.risolvi = {};
+  await caricaDatiCampagna();
+  if (S.canale) sb.removeChannel(S.canale);
+  S.canale = sb.channel('c-' + id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'heroes', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .subscribe();
+}
+
+function chiudiCampagna() {
+  if (S.canale) { sb.removeChannel(S.canale); S.canale = null; }
+  S.c = null; S.eroi = []; S.eventi = []; S.editor = null;
+}
+
+async function caricaDatiCampagna() {
+  const id = S.c.id;
+  const [{ data: eroi }, { data: eventi }] = await Promise.all([
+    sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
+    sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
+  ]);
+  S.eroi = eroi || []; S.eventi = eventi || [];
+  const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
+  const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
+  S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
+  if (isMaster() && S.eventi.length) {
+    const { data: seg } = await sb.from('events_segreti').select('*').in('event_id', S.eventi.map((e) => e.id));
+    S.segreti = Object.fromEntries((seg || []).map((s) => [s.event_id, s.esiti]));
+  }
+}
+
+let liveT;
+function aggiornaLive() {
+  clearTimeout(liveT);
+  liveT = setTimeout(async () => {
+    if (!S.c) return;
+    await caricaDatiCampagna();
+    // non ridisegnare mentre il master sta scrivendo un evento o qualcuno sta scrivendo
+    const scrivendo = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+    if (S.editor || scrivendo) { S.daRidisegnare = true; return; }
+    render();
+  }, 400);
+}
+
+// ---------- render ----------
+function render() {
+  S.daRidisegnare = false;
+  if (!S.user) return (app.innerHTML = vistaAuth());
+  const [, sez, arg] = (location.hash || '#/').split('/');
+  if (sez === 'eroe') { app.innerHTML = vistaCreaEroe(decodeURIComponent(arg || '')); return anteprimaEroe(); }
+  if (sez === 'c' && S.c) return (app.innerHTML = vistaCampagna());
+  app.innerHTML = vistaHome();
+}
+
+function barra(titolo, indietro) {
+  return `<div class="topbar">
+    ${indietro ? `<button class="secondario mini" data-act="vai" data-to="${indietro}" aria-label="Indietro">◀</button>` : ''}
+    <h1>${esc(titolo)}</h1>
+  </div>`;
+}
+
+// ---- Accesso ----
+function vistaAuth() {
+  const reg = S.authMode === 'registrati';
+  return `
+  <div class="logo">ALWAYS ON<big>CERULEA</big>l'avventura continua tra una sessione e l'altra</div>
+  <form class="box" data-form="auth">
+    <h2 style="margin-top:0">${reg ? 'Nuovo avventuriero' : 'Bentornato, eroe'}</h2>
+    ${reg ? `<label>Il tuo nome (quello vero, non dell'eroe)</label><input name="nome" required maxlength="40" autocomplete="nickname">` : ''}
+    <label>Username</label><input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9._\\-]+" title="Lettere, numeri, punto, trattino e trattino basso" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <label>Password</label><input name="password" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    <p></p>
+    <button class="full" type="submit">${reg ? 'Crea account' : 'Entra'}</button>
+    <p style="text-align:center"><button type="button" class="link" data-act="authMode">${reg ? 'Hai già un account? Entra' : 'Prima volta? Crea un account'}</button></p>
+  </form>`;
+}
+
+// ---- Home ----
+function vistaHome() {
+  const master = S.campagne.filter((c) => c.ruolo === 'master');
+  const gioco = S.campagne.filter((c) => c.ruolo === 'giocatore');
+  const card = (c) => `
+    <div class="box click" data-act="vai" data-to="#/c/${c.id}">
+      <div class="row spread">
+        <h3 style="margin:0">${esc(c.name)}</h3>
+        ${c.pendenti ? `<span class="stato risposto">${c.pendenti} ${c.ruolo === 'master' ? 'da risolvere' : 'nuove'}</span>` : ''}
+      </div>
+      <p class="muted small">${c.ruolo === 'master' ? 'Sei il master' : `Giochi come <b>${esc(c.eroe?.name)}</b> (${esc(c.eroe?.stirpe)})`}</p>
+    </div>`;
+  return `
+  ${barra('Ciao, ' + (S.profile?.display_name || 'eroe'))}
+  ${bannerInstalla()}
+  ${gioco.length ? `<h2>Le tue avventure</h2>${gioco.map(card).join('')}` : ''}
+  ${master.length ? `<h2>Campagne che guidi</h2>${master.map(card).join('')}` : ''}
+  ${!S.campagne.length ? `<div class="box vuoto-stato">Non sei ancora in nessuna campagna.<br>Unisciti con il codice del master, oppure creane una.</div>` : ''}
+  <h2>Unisciti a una campagna</h2>
+  <form class="box row" data-form="unisciti">
+    <input name="codice" placeholder="Codice (es. A1B2C3)" maxlength="6" class="grow" style="text-transform:uppercase" required>
+    <button type="submit">Crea eroe</button>
+  </form>
+  <details class="box"><summary>Sono il master: crea campagna</summary>
+    <form data-form="crea-campagna" class="row" style="margin-top:8px">
+      <input name="nome" placeholder="Nome della campagna" class="grow" required maxlength="60">
+      <button type="submit">Crea</button>
+    </form>
+  </details>
+  <p style="text-align:center"><button class="link" data-act="esci">Esci dall'account</button></p>`;
+}
+
+function bannerInstalla() {
+  if (isStandalone || !(isIOS || /android/i.test(navigator.userAgent))) return '';
+  return `<div class="box evidenza small">
+    <b>Installa l'app</b> per ricevere le notifiche:
+    ${isIOS ? 'in Safari tocca <b>Condividi</b> ⬆️ e poi <b>Aggiungi alla schermata Home</b>. Poi apri l\'app dall\'icona.'
+            : 'apri il menu ⋮ del browser e scegli <b>Installa app</b> (o <b>Aggiungi a schermata Home</b>).'}
+  </div>`;
+}
+
+// ---- Creazione eroe ----
+function vistaCreaEroe(codice) {
+  const st = Object.keys(D.STIRPI);
+  return `
+  ${barra('Nuovo eroe', '#/')}
+  <form class="box pergamena" data-form="crea-eroe">
+    <input type="hidden" name="codice" value="${esc(codice)}">
+    ${SPRITE_EROI ? '<div class="sprite-anteprima" id="sprite-anteprima"></div>' : ''}
+    <label>Nome dell'eroe</label>
+    <div class="row"><input name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">🎲</button></div>
+    <label>Stirpe</label>
+    <select name="stirpe" data-act-change="anteprima-eroe">${st.map((s) => `<option>${s}</option>`).join('')}</select>
+    <p class="small muted" id="desc-stirpe"></p>
+    <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
+    <div class="attributi">
+      ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => `
+        <div><label style="margin:0" class="small">${a.nome}</label>
+        <select name="${k}" data-act-change="anteprima-eroe">${[3, 2, 1].map((v) => `<option ${v === 3 - i ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}
+    </div>
+    <p class="small" id="anteprima-attributi"></p>
+    <label>Oggetto speciale</label>
+    <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
+    <button type="button" class="icona secondario" data-act="dado-campo" data-campo="oggetto" data-lista="OGGETTI" title="Tira l'oggetto">🎲</button></div>
+    <div class="row" style="gap:12px">
+      <div class="grow"><label>Capelli</label><select name="capelli" data-act-change="anteprima-eroe">${D.COLORI.map((c) => `<option>${c}</option>`).join('')}</select></div>
+      <div class="grow"><label>Abiti</label><select name="abiti" data-act-change="anteprima-eroe">${D.COLORI.map((c) => `<option ${c === 'Verdi' ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    </div>
+    <p class="small muted">Partirai con 3 cuori, 3 energie, 15 gemme, una borsa piccola (4 slot) e l'arma della tua stirpe.</p>
+    <button class="full" type="submit">Entra a Cerulea</button>
+  </form>`;
+}
+
+function anteprimaEroe() {
+  const f = document.querySelector('[data-form="crea-eroe"]');
+  if (!f) return;
+  const s = D.STIRPI[f.stirpe.value];
+  const v = (k) => +f[k].value + (s.mod[k] || 0);
+  const somma = [+f.forza.value, +f.coraggio.value, +f.intuito.value].sort().join();
+  document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
+  if (SPRITE_EROI) document.getElementById('sprite-anteprima').innerHTML = spriteEroe({ stirpe: f.stirpe.value, capelli: f.capelli.value, abiti: f.abiti.value }, 4);
+  document.getElementById('anteprima-attributi').innerHTML = somma !== '1,2,3'
+    ? '<span class="chip neg">Usa ogni valore (3, 2, 1) una sola volta</span>'
+    : `Valori finali: <b>Forza ${v('forza')}</b> · <b>Coraggio ${v('coraggio')}</b> · <b>Intuito ${v('intuito')}</b>`;
+}
+
+// ---- Campagna ----
+function vistaCampagna() {
+  const m = isMaster();
+  const daRisolvere = S.eventi.filter((e) => e.stato === 'risposto').length;
+  const mio = mioEroe();
+  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length : 0;
+  const tabs = m
+    ? [['eventi', 'Eventi', daRisolvere], ['eroi', 'Eroi'], ['diario', 'Diario'], ['opzioni', 'Altro']]
+    : [['avventure', 'Avventure', nuovi], ['scheda', 'Scheda'], ['dadi', 'Dadi'], ['opzioni', 'Altro']];
+  let corpo = '';
+  if (m) {
+    corpo = S.tab === 'eroi' ? tabEroiMaster() : S.tab === 'diario' ? tabDiario() : S.tab === 'opzioni' ? tabOpzioni() : tabEventiMaster();
+  } else {
+    if (!mio) corpo = `<div class="box vuoto-stato">Non hai un eroe in questa campagna.</div>`;
+    else corpo = S.tab === 'scheda' ? schedaEroe(mio, true) : S.tab === 'dadi' ? tabDadi(mio) : S.tab === 'opzioni' ? tabOpzioni() : tabAvventure(mio);
+  }
+  return `
+  ${barra(S.c.name, '#/')}
+  <div class="tabs">${tabs.map(([k, l, n]) => `<button class="${S.tab === k ? 'attivo' : ''}" data-act="vai" data-to="#/c/${S.c.id}/${k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}</div>
+  ${corpo}`;
+}
+
+// ---- Effetti ----
+function chipsEffetti(e) {
+  if (!e) return '';
+  const out = [];
+  for (const [k, v] of Object.entries(e)) {
+    const def = D.EFFETTI[k];
+    if (!def) continue;
+    if (def.num) { if (+v) out.push(`<span class="chip ${v > 0 ? 'pos' : 'neg'}">${def.icona} ${v > 0 ? '+' : ''}${v} ${def.nome}</span>`); }
+    else for (const x of v || []) {
+      const cls = k.startsWith('segni') ? 'segno' : k.endsWith('remove') ? 'neg' : 'pos';
+      out.push(`<span class="chip ${cls}">${def.icona} ${esc(x)}</span>`);
+    }
+  }
+  return out.join('');
+}
+const listaEffetti = (obj) => {
+  const l = [];
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (!D.EFFETTI[k]) continue;
+    if (D.EFFETTI[k].num) l.push({ tipo: k, valore: String(v) });
+    else for (const x of v) l.push({ tipo: k, valore: x });
+  }
+  return l;
+};
+const oggettoEffetti = (lista) => {
+  const o = {};
+  for (const { tipo, valore } of lista || []) {
+    const def = D.EFFETTI[tipo];
+    if (!def || String(valore).trim() === '') continue;
+    if (def.num) { const n = parseInt(valore, 10); if (n) o[tipo] = (o[tipo] || 0) + n; }
+    else (o[tipo] ||= []).push(String(valore).trim());
+  }
+  return o;
+};
+
+// ---- Dadi ----
+function htmlDadi(t, rotola = false) {
+  if (!t) return '';
+  const top = t.dadi.indexOf(t.risultato);
+  return `<div class="dadi">${t.dadi.map((v, i) => `<div class="d4 ${rotola ? 'rotola' : i === top ? 'top' : 'scarto'}">${rotola ? '?' : v}</div>`).join('')}</div>`;
+}
+const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
+function htmlVerdetto(t) {
+  if (!t) return '';
+  return `<div class="verdetto ${t.fascia}">${t.molto_riuscita ? 'Molto riuscita!' : VERDETTI[t.fascia]}${t.attributo ? ` <span class="small">(${D.ATTRIBUTI[t.attributo].nome} ${t.n}D)</span>` : ''}</div>`;
+}
+
+// ---- Giocatore: avventure ----
+function tabAvventure(eroe) {
+  const miei = S.eventi.filter((e) => e.hero_id === eroe.id);
+  const attesa = miei.filter((e) => e.stato === 'in_attesa');
+  const altri = miei.filter((e) => e.stato !== 'in_attesa');
+  return `
+  ${bannerNotifiche()}
+  ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
+  ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
+}
+
+function cardEventoGiocatore(e) {
+  const scelta = e.scelta != null ? e.opzioni[e.scelta] : null;
+  const evid = new URLSearchParams(location.search).get('evento') === e.id;
+  if (e.stato === 'in_attesa') {
+    return `<div class="box pergamena ${evid ? 'evidenza' : ''}" id="ev-${e.id}">
+      <div class="row spread"><div class="evento-luogo">${esc(e.luogo || 'Da qualche parte a Cerulea')}</div><span class="stato in_attesa">NUOVO</span></div>
+      <div class="scenario">${esc(e.scenario)}</div>
+      ${e.opzioni.map((o, i) => `<button class="opzione" data-act="scegli" data-ev="${e.id}" data-i="${i}">
+        <span>▶ ${esc(o.testo)}</span>${o.attributo ? `<span class="tag">🎲 ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</button>`).join('')}
+      ${e.risposta_libera ? `<label>${e.opzioni.length ? 'Oppure scrivi tu cosa fai' : 'Cosa fai?'}</label>
+        <textarea id="libero-${e.id}" placeholder="Descrivi l'azione del tuo eroe…"></textarea>
+        <button class="secondario full" style="margin-top:8px" data-act="rispondi-libero" data-ev="${e.id}">Invia al master</button>` : ''}
+    </div>`;
+  }
+  return `<div class="box ${e.stato === 'risposto' ? '' : 'pergamena'}">
+    <div class="row spread"><div class="evento-luogo">${esc(e.luogo || 'Cerulea')} · ${quando(e.created_at)}</div>
+    <span class="stato ${e.stato}">${e.stato === 'risposto' ? 'AL MASTER' : 'CONCLUSO'}</span></div>
+    <div class="scenario small">${esc(e.scenario)}</div>
+    <p><b>Hai scelto:</b> ${esc(scelta ? scelta.testo : e.testo_libero)}</p>
+    ${scelta && e.testo_libero ? `<p class="small muted">«${esc(e.testo_libero)}»</p>` : ''}
+    ${htmlDadi(e.tiro)}${htmlVerdetto(e.tiro)}
+    ${e.stato === 'risolto' ? `<p class="scenario">${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div>` : `<p class="muted">Il master deciderà cosa succede…</p>`}
+  </div>`;
+}
+
+async function scegli(evId, i, testo) {
+  const ev = S.eventi.find((e) => e.id === evId);
+  const opt = i != null ? ev.opzioni[i] : null;
+  const eroe = mioEroe();
+  if (opt?.attributo) {
+    const n = Math.max(eroe[opt.attributo], 0);
+    dialog(`<h3>${esc(opt.testo)}</h3>${htmlDadi({ dadi: Array(n > 0 ? n : 2).fill(0) }, true)}<div class="verdetto">Tiro di ${D.ATTRIBUTI[opt.attributo].nome}…</div>`);
+    await sleep(900);
+  }
+  const { data, error } = await sb.rpc('rispondi_evento', { p_event: evId, p_scelta: i, p_testo: testo || null });
+  if (error) { chiudiDialog(); return errore(error); }
+  notifica(evId, 'risposta');
+  dialog(`
+    <h3>${esc(opt ? opt.testo : 'La tua scelta')}</h3>
+    ${htmlDadi(data.tiro)}${htmlVerdetto(data.tiro)}
+    ${data.stato === 'risolto'
+      ? `<p class="scenario">${esc(data.esito)}</p><div>${chipsEffetti(data.effetti)}</div>`
+      : `<p>Risposta inviata! Il master deciderà cosa succede e riceverai una notifica.</p>`}
+    <p></p><button class="full" data-act="chiudi-dialog">Continua</button>`);
+  await caricaDatiCampagna();
+  render();
+}
+
+// ---- Scheda eroe (giocatore e master) ----
+function schedaEroe(h, modificabile) {
+  const slot = h.borsa_grande ? 8 : 4;
+  const pips = (n, max, icona) => Array.from({ length: max }, (_, i) => icona(i < n)).join('');
+  const ctl = (campo, nome, val, edit = modificabile) => {
+    const aria = esc(nome.replace(/<[^>]+>/g, '').replace(/\(.*\)/, '').trim());
+    return `<div class="stat"><span class="nome">${nome}</span>
+    ${edit ? `<button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="-1" aria-label="meno ${aria}">−</button>` : ''}
+    <span class="val">${val}</span>
+    ${edit ? `<button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="1" aria-label="più ${aria}">+</button>` : ''}</div>`;
+  };
+  const st = D.STIRPI[h.stirpe];
+  return `<div class="box">
+    <div class="row" style="flex-wrap:nowrap;gap:14px">${SPRITE_EROI ? spriteEroe(h, 2) : ''}<div><h2 style="margin:0 0 4px">${esc(h.name)}</h2>
+      <span class="muted small">${esc(h.stirpe)} · capelli ${esc((h.capelli || '').toLowerCase())}, abiti ${esc((h.abiti || '').toLowerCase())} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
+    <p class="small">✨ ${esc(st?.speciale || '')}</p>
+    <div class="row spread" style="margin-top:10px"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>
+      ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="-1" aria-label="perdi cuore">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="1" aria-label="recupera cuore">+</button></div>` : ''}</div>
+    <div class="row spread"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>
+      ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="energie" data-d="-1" aria-label="spendi energia">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="energie" data-d="1" aria-label="recupera energia">+</button></div>` : ''}</div>
+    <div class="attributi" style="margin:12px 0">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<div class="attributo"><div class="l">${a.nome}</div><div class="n">${h[k]}</div></div>`).join('')}</div>
+    ${ctl('gemme', '◆ Gemme', h.gemme)}
+    ${ctl('chiavi', '⚿ Chiavi', h.chiavi)}
+    ${ctl('spuntini', '🍎 Spuntini <span class="muted small">(+1♥ +1✦)</span>', h.spuntini)}
+    ${ctl('pasti', '🍖 Pasti <span class="muted small">(+3♥ +3✦)</span>', h.pasti)}
+    ${ctl('frammenti', '▲ Frammenti della Trinità', h.frammenti, isMaster())}
+    ${isMaster() ? ctl('cuori_max', '❤ Cuori massimi', h.cuori_max) + ctl('energie_max', '✧ Energie massime', h.energie_max) : ''}
+    <h3 style="margin-top:14px">Borsa ${h.borsa_grande ? 'grande' : 'piccola'} (${h.oggetti.length}/${slot})</h3>
+    <div>${h.oggetti.map((o, i) => `<span class="chip ${modificabile ? 'x' : ''}" ${modificabile ? `data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere"` : ''}>${esc(o)}${modificabile ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">vuota</span>'}</div>
+    ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
+    <h3 style="margin-top:14px">Segni e indizi</h3>
+    <div>${h.segni.map((o, i) => `<span class="chip segno ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-segno" data-h="${h.id}" data-i="${i}"` : ''}>✎ ${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">nessuno</span>'}</div>
+    ${isMaster() ? `<form class="row" data-form="aggiungi-segno" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Nuovo segno (debito, alleato, indizio…)" class="grow" maxlength="80"><button class="mini" type="submit">+</button></form>
+      <div class="row" style="margin-top:10px"><label class="row small" style="margin:0"><input type="checkbox" style="width:auto" data-act-change="borsa" data-h="${h.id}" ${h.borsa_grande ? 'checked' : ''}> Borsa grande (8 slot)</label></div>` : ''}
+    ${modificabile ? `<div class="row" style="margin-top:12px">
+      <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="spuntini" ${h.spuntini ? '' : 'disabled'}>Mangia spuntino</button>
+      <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="pasti" ${h.pasti ? '' : 'disabled'}>Mangia pasto</button></div>` : ''}
+  </div>`;
+}
+
+async function aggiornaEroe(id, patch) {
+  const h = eroeDi(id);
+  Object.assign(h, patch);
+  render();
+  const { error } = await sb.from('heroes').update(patch).eq('id', id);
+  if (error) { errore(error); await caricaDatiCampagna(); render(); }
+}
+
+// ---- Giocatore: dadi ----
+function tabDadi(eroe) {
+  const m = S.dadi.mod;
+  const u = S.dadi.ultimo;
+  return `<div class="box">
+    <h2 style="margin-top:0">Tiro di azione</h2>
+    <p class="small muted">Tira tanti d4 quanto l'attributo, conta il più alto. 1–2 fallisci, 3 riesci con un costo, 4 riesci.</p>
+    <div class="row" style="justify-content:center;margin:10px 0">
+      <button class="icona secondario" data-act="dado-mod" data-d="-1">−1D</button>
+      <span class="pixel" style="font-size:10px">${m > 0 ? '+' : ''}${m}D</span>
+      <button class="icona secondario" data-act="dado-mod" data-d="1">+1D</button>
+    </div>
+    <div class="attributi">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<button data-act="tira" data-attr="${k}">${a.nome}<br>${Math.max(eroe[k] + m, 0)}D</button>`).join('')}</div>
+    <div id="esito-dadi">${u ? htmlDadi(u) + htmlVerdetto(u) : ''}</div>
+  </div>
+  <div class="box">
+    <h2 style="margin-top:0">Altri tiri</h2>
+    <div class="row"><button class="secondario" data-act="tira-dd">Tira DD (11–44)</button><button class="secondario" data-act="tira-1d">Tira 1D</button></div>
+    <div id="esito-altro" class="verdetto" style="font-size:20px;margin-top:14px"></div>
+  </div>`;
+}
+
+function tiroLocale(n) {
+  const dadi = Array.from({ length: n > 0 ? n : 2 }, d4);
+  const r = n > 0 ? Math.max(...dadi) : Math.min(...dadi);
+  return { dadi, risultato: r, fascia: r <= 2 ? 'fallimento' : r === 3 ? 'parziale' : 'successo', molto_riuscita: n > 0 && dadi.filter((x) => x === 4).length >= 2 };
+}
+
+// ---- Master: eventi ----
+function tabEventiMaster() {
+  if (S.editor) return editorEvento();
+  const risp = S.eventi.filter((e) => e.stato === 'risposto');
+  const att = S.eventi.filter((e) => e.stato === 'in_attesa');
+  const ris = S.eventi.filter((e) => e.stato === 'risolto').slice(0, 15);
+  return `
+  ${S.eroi.length ? `<button class="full oro" data-act="nuovo-evento">+ Nuovo evento</button>` : `<div class="box">Nessun eroe ancora. Condividi il codice <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b> con i tuoi amici: lo trovi anche in ⚙.</div>`}
+  ${risp.length ? `<h2>Da risolvere (${risp.length})</h2>${risp.map(cardRisolvi).join('')}` : ''}
+  ${att.length ? `<h2>In attesa di risposta (${att.length})</h2>${att.map((e) => cardEventoMaster(e)).join('')}` : ''}
+  ${ris.length ? `<h2>Conclusi di recente</h2>${ris.map((e) => cardEventoMaster(e)).join('')}` : ''}
+  ${!S.eventi.length && S.eroi.length ? `<div class="box vuoto-stato">Nessun evento ancora. Manda la prima avventura!</div>` : ''}`;
+}
+
+function cardEventoMaster(e) {
+  const h = eroeDi(e.hero_id);
+  const scelta = e.scelta != null ? e.opzioni[e.scelta] : null;
+  const seg = S.segreti[e.id] || [];
+  return `<div class="box ${e.stato === 'risolto' ? '' : 'evidenza'}">
+    <div class="row spread"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.created_at)}</div><span class="stato ${e.stato}">${e.stato.replace('_', ' ').toUpperCase()}</span></div>
+    <div class="scenario small">${esc(e.scenario)}</div>
+    ${e.stato === 'in_attesa' ? `<details><summary>Opzioni ed esiti</summary>${e.opzioni.map((o, i) => `<p>▶ ${esc(o.testo)} ${o.attributo ? `<span class="chip">🎲 ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</p>${riassuntoSegreto(seg[i])}`).join('') || '<p class="muted">Solo risposta libera</p>'}</details>
+      <div class="row"><button class="mini pericolo" data-act="elimina-evento" data-ev="${e.id}">Annulla evento</button></div>` : ''}
+    ${e.stato === 'risolto' ? `<p><b>Scelta:</b> ${esc(scelta ? scelta.testo : e.testo_libero)}</p>${htmlDadi(e.tiro)}${htmlVerdetto(e.tiro)}<p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div>` : ''}
+  </div>`;
+}
+
+function riassuntoSegreto(s) {
+  if (!s) return '';
+  if (s.esito) return `<p class="small muted">→ ${esc(s.esito.testo || 'decidi tu')} ${chipsEffetti(s.esito.effetti)}</p>`;
+  if (s.esiti) return ['fallimento', 'parziale', 'successo'].map((f) => `<p class="small muted">${{ fallimento: '1–2', parziale: '3', successo: '4' }[f]} → ${esc(s.esiti[f]?.testo || 'decidi tu')} ${chipsEffetti(s.esiti[f]?.effetti)}</p>`).join('');
+  return '<p class="small muted">→ decidi tu</p>';
+}
+
+function cardRisolvi(e) {
+  const h = eroeDi(e.hero_id);
+  const scelta = e.scelta != null ? e.opzioni[e.scelta] : null;
+  const r = (S.risolvi[e.id] ||= { esito: '', effetti: [] });
+  return `<div class="box evidenza">
+    <div class="row spread"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.responded_at)}</div><span class="stato risposto">TOCCA A TE</span></div>
+    <div class="scenario small muted">${esc(e.scenario)}</div>
+    <p><b>${esc(h?.name)} ${scelta ? 'sceglie' : 'scrive'}:</b> ${esc(scelta ? scelta.testo : '')}</p>
+    ${e.testo_libero ? `<p class="scenario">«${esc(e.testo_libero)}»</p>` : ''}
+    ${htmlDadi(e.tiro)}${htmlVerdetto(e.tiro)}
+    <label>Cosa succede?</label>
+    <textarea data-bind="risolvi.${e.id}.esito" placeholder="Racconta l'esito…">${esc(r.esito)}</textarea>
+    ${editorEffetti(`risolvi.${e.id}.effetti`, r.effetti)}
+    <button class="full" data-act="risolvi" data-ev="${e.id}">Invia esito a ${esc(h?.name)}</button>
+  </div>`;
+}
+
+function editorEffetti(path, lista) {
+  return `<div class="small">
+    ${lista.map((ef, i) => `<div class="effetto-riga">
+      <select data-bind="${path}.${i}.tipo" data-rerender="1">${Object.entries(D.EFFETTI).map(([k, d]) => `<option value="${k}" ${k === ef.tipo ? 'selected' : ''}>${d.icona} ${d.nome}</option>`).join('')}</select>
+      <input data-bind="${path}.${i}.valore" value="${esc(ef.valore)}" ${D.EFFETTI[ef.tipo]?.num ? 'type="number" inputmode="numeric" placeholder="±1"' : 'placeholder="nome"'}>
+      <button class="mini secondario" data-act="togli-effetto" data-path="${path}" data-i="${i}" aria-label="Rimuovi effetto">✕</button></div>`).join('')}
+    <button class="mini secondario" data-act="aggiungi-effetto" data-path="${path}">+ effetto</button>
+  </div>`;
+}
+
+const nuovaOpzione = () => ({ testo: '', tipo: 'tiro', attributo: 'forza', esito: { testo: '', effetti: [] },
+  esiti: { fallimento: { testo: '', effetti: [] }, parziale: { testo: '', effetti: [] }, successo: { testo: '', effetti: [] } } });
+
+function editorEvento() {
+  const E = S.editor;
+  const FASCE = [['fallimento', '1–2 · Fallimento'], ['parziale', '3 · Riuscita con un costo'], ['successo', '4 · Riuscita']];
+  return `<div class="box">
+    <div class="row spread"><h2 style="margin:0">Nuovo evento</h2><button class="mini secondario" data-act="annulla-editor">Annulla</button></div>
+    <label>Modello di partenza</label>
+    <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${D.MODELLI.map((m, i) => `<option value="${i}">${esc(m.titolo)}</option>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
+    <label>A chi lo mandi?</label>
+    <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" style="width:auto" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('')}</div>
+    <p class="small muted">Se scegli più eroi, ognuno riceve la sua copia e risponde da solo.</p>
+    <label>Luogo</label>
+    <input data-bind="editor.luogo" list="luoghi" value="${esc(E.luogo)}" placeholder="es. Boscombroso">
+    <datalist id="luoghi">${D.LUOGHI.map((l) => `<option value="${esc(l)}">`).join('')}</datalist>
+    <label class="row spread"><span>Scenario</span><button class="mini secondario" data-act="ispirazione">🎲 Ispirazione</button></label>
+    <textarea data-bind="editor.scenario" placeholder="Sei nella foresta e trovi una cassa…" style="min-height:120px">${esc(E.scenario)}</textarea>
+    <h2>Scelte</h2>
+    ${E.opzioni.map((o, i) => `<div class="opz-editor">
+      <div class="row"><input class="grow" data-bind="editor.opzioni.${i}.testo" value="${esc(o.testo)}" placeholder="Scelta ${i + 1} (es. Apro la cassa)"><button class="mini secondario" data-act="togli-opzione" data-i="${i}" aria-label="Rimuovi scelta">✕</button></div>
+      <div class="row" style="margin-top:6px">
+        <select data-bind="editor.opzioni.${i}.tipo" data-rerender="1" class="grow">
+          <option value="tiro" ${o.tipo === 'tiro' ? 'selected' : ''}>🎲 Tiro di attributo</option>
+          <option value="fisso" ${o.tipo === 'fisso' ? 'selected' : ''}>Esito fisso</option>
+          <option value="master" ${o.tipo === 'master' ? 'selected' : ''}>Decido io dopo</option>
+        </select>
+        ${o.tipo === 'tiro' ? `<select data-bind="editor.opzioni.${i}.attributo" class="grow">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<option value="${k}" ${o.attributo === k ? 'selected' : ''}>${a.nome}</option>`).join('')}</select>` : ''}
+      </div>
+      ${o.tipo === 'fisso' ? `<div class="esito-editor"><textarea data-bind="editor.opzioni.${i}.esito.testo" placeholder="Cosa succede">${esc(o.esito.testo)}</textarea>${editorEffetti(`editor.opzioni.${i}.esito.effetti`, o.esito.effetti)}</div>` : ''}
+      ${o.tipo === 'tiro' ? FASCE.map(([f, l]) => `<div class="esito-editor"><div class="titolo">${l}</div>
+          <textarea data-bind="editor.opzioni.${i}.esiti.${f}.testo" placeholder="Lascia vuoto per decidere tu dopo il tiro" style="min-height:60px">${esc(o.esiti[f].testo)}</textarea>
+          ${editorEffetti(`editor.opzioni.${i}.esiti.${f}.effetti`, o.esiti[f].effetti)}</div>`).join('') : ''}
+      ${o.tipo === 'master' ? '<p class="small muted">Riceverai la scelta e deciderai tu l\'esito.</p>' : ''}
+    </div>`).join('')}
+    <button class="secondario full" data-act="aggiungi-opzione">+ Aggiungi scelta</button>
+    <label class="row" style="margin-top:14px"><input type="checkbox" style="width:auto" data-act-change="libera" ${E.risposta_libera ? 'checked' : ''}> Permetti anche una risposta libera (la risolvi tu)</label>
+    <p></p>
+    <button class="full oro" data-act="invia-evento">Invia evento</button>
+  </div>`;
+}
+
+function opzioneDaModello(o) {
+  const x = nuovaOpzione();
+  x.testo = o.testo;
+  if (o.attributo) {
+    x.tipo = 'tiro'; x.attributo = o.attributo;
+    for (const f of ['fallimento', 'parziale', 'successo']) x.esiti[f] = { testo: o.esiti[f]?.testo || '', effetti: listaEffetti(o.esiti[f]?.effetti) };
+  } else if (o.esito) {
+    x.tipo = 'fisso'; x.esito = { testo: o.esito.testo, effetti: listaEffetti(o.esito.effetti) };
+  } else x.tipo = 'master';
+  return x;
+}
+
+async function inviaEvento() {
+  const E = S.editor;
+  if (!E.eroi.length) return toast('Scegli almeno un eroe', true);
+  if (!E.scenario.trim()) return toast('Scrivi lo scenario', true);
+  const opz = E.opzioni.filter((o) => o.testo.trim());
+  if (!opz.length && !E.risposta_libera) return toast('Aggiungi una scelta o permetti la risposta libera', true);
+  const pubbliche = opz.map((o) => ({ testo: o.testo.trim(), attributo: o.tipo === 'tiro' ? o.attributo : null }));
+  const segrete = opz.map((o) => o.tipo === 'tiro'
+    ? { esiti: Object.fromEntries(Object.entries(o.esiti).map(([f, v]) => [f, { testo: v.testo.trim(), effetti: oggettoEffetti(v.effetti) }])) }
+    : o.tipo === 'fisso' ? { esito: { testo: o.esito.testo.trim(), effetti: oggettoEffetti(o.esito.effetti) } } : {});
+  const righe = E.eroi.map((hid) => ({ campaign_id: S.c.id, hero_id: hid, luogo: E.luogo.trim() || null, scenario: E.scenario.trim(), opzioni: pubbliche, risposta_libera: E.risposta_libera }));
+  const { data, error } = await sb.from('events').insert(righe).select('id');
+  if (error) return errore(error);
+  const { error: e2 } = await sb.from('events_segreti').insert(data.map((d) => ({ event_id: d.id, esiti: segrete })));
+  if (e2) return errore(e2);
+  data.forEach((d) => notifica(d.id, 'nuovo'));
+  S.editor = null;
+  toast(data.length > 1 ? `Evento inviato a ${data.length} eroi!` : 'Evento inviato!');
+  await caricaDatiCampagna();
+  render();
+}
+
+// ---- Master: eroi (modalità sessione) ----
+function tabEroiMaster() {
+  if (!S.eroi.length) return `<div class="box vuoto-stato">Nessun eroe. Il codice della campagna è <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b></div>`;
+  return `<p class="small muted">Durante la sessione puoi aggiornare cuori, energie e oggetti di tutti da qui.</p>${S.eroi.map((h) => schedaEroe(h, true)).join('')}`;
+}
+
+// ---- Master: diario ----
+function tabDiario() {
+  const dal = S.c.ultima_sessione;
+  const risolti = S.eventi.filter((e) => e.stato === 'risolto');
+  const nuovi = dal ? risolti.filter((e) => e.resolved_at > dal) : risolti;
+  const vecchi = dal ? risolti.filter((e) => e.resolved_at <= dal) : [];
+  const riga = (e) => {
+    const h = eroeDi(e.hero_id);
+    const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
+    return `<div class="box pergamena"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.resolved_at)}</div>
+      <p class="small">${esc(e.scenario)}</p><p><b>→ ${esc(scelta)}</b>${e.tiro ? ` <span class="small">(🎲 ${e.tiro.risultato})</span>` : ''}</p><p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div></div>`;
+  };
+  return `<div class="box">
+    <p class="small">Il diario raccoglie tutto quello che gli eroi hanno fatto da soli. Leggilo a inizio sessione come riassunto.</p>
+    <p class="small muted">${dal ? `Ultima sessione iniziata: ${quando(dal)}` : 'Nessuna sessione segnata finora.'}</p>
+    <button class="full secondario" data-act="segna-sessione">Inizia nuova sessione da adesso</button></div>
+    <h2>${dal ? 'Dall\'ultima sessione' : 'Tutto il diario'} (${nuovi.length})</h2>
+    ${nuovi.map(riga).join('') || '<div class="box vuoto-stato">Niente di nuovo.</div>'}
+    ${vecchi.length ? `<details><summary>Sessioni precedenti (${vecchi.length})</summary>${vecchi.map(riga).join('')}</details>` : ''}`;
+}
+
+// ---- Opzioni ----
+function bannerNotifiche() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') {
+    return `<div class="box evidenza small row spread"><span>🔔 Attiva le notifiche per sapere quando ti aspetta un'avventura.</span><button class="mini" data-act="vai" data-to="#/c/${S.c.id}/opzioni">Attiva</button></div>`;
+  }
+  return '';
+}
+
+function tabOpzioni() {
+  const perm = 'Notification' in window ? Notification.permission : 'non supportate';
+  const statoN = { granted: 'attive ✅', denied: 'bloccate ❌ (sbloccale dalle impostazioni del browser)', default: 'non ancora attivate' }[perm] || perm;
+  return `
+  ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Codice campagna</h2>
+    <div class="codice">${esc(S.c.join_code)}</div>
+    <p class="small muted" style="text-align:center">I tuoi amici aprono l'app, creano un account e inseriscono questo codice.</p>
+    <button class="full secondario" data-act="condividi">Condividi invito</button></div>` : ''}
+  <div class="box"><h2 style="margin-top:0">Notifiche</h2>
+    <p>Stato: <b>${statoN}</b></p>
+    ${isIOS && !isStandalone ? `<p class="small">Su iPhone le notifiche funzionano solo dall'app installata: in Safari tocca <b>Condividi</b> ⬆️ → <b>Aggiungi alla schermata Home</b>, poi apri Cerulea dall'icona e torna qui.</p>` : ''}
+    <div class="row"><button data-act="attiva-notifiche">Attiva su questo dispositivo</button><button class="secondario" data-act="prova-notifica">Prova</button></div>
+  </div>
+  <div class="box"><h2 style="margin-top:0">Profilo</h2>
+    <form class="row" data-form="profilo"><input name="nome" value="${esc(S.profile?.display_name)}" class="grow" maxlength="40"><button class="mini" type="submit">Salva</button></form>
+    <p></p><button class="link" data-act="esci">Esci dall'account</button></div>`;
+}
+
+const b64ToUint8 = (b64) => {
+  const p = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
+async function attivaNotifiche() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return toast(isIOS ? 'Prima aggiungi l\'app alla schermata Home e aprila da lì.' : 'Questo browser non supporta le notifiche.', true);
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { render(); return toast('Permesso negato: sbloccalo dalle impostazioni.', true); }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const { data, error } = await sb.functions.invoke('notifica', { body: { action: 'chiave' } });
+    if (error) throw error;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(data.publicKey) });
+    const j = sub.toJSON();
+    await sb.from('push_subscriptions').delete().eq('endpoint', j.endpoint);
+    const { error: e2 } = await sb.from('push_subscriptions').insert({ user_id: S.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    if (e2) throw e2;
+    toast('Notifiche attive! 🔔');
+    render();
+  } catch (e) { errore(e); }
+}
+
+// ---------- dialog ----------
+function dialog(html) {
+  chiudiDialog();
+  const d = document.createElement('div');
+  d.className = 'dialog-bg'; d.id = 'dialog';
+  d.innerHTML = `<div class="box pergamena">${html}</div>`;
+  document.body.appendChild(d);
+}
+function chiudiDialog() { document.getElementById('dialog')?.remove(); }
+
+// ---------- binding per gli editor ----------
+function leggiPath(path) {
+  const [radice, ...parti] = path.split('.');
+  let o = radice === 'editor' ? S.editor : S.risolvi;
+  for (const p of parti.slice(0, -1)) o = o[p];
+  return [o, parti[parti.length - 1]];
+}
+document.addEventListener('input', (ev) => {
+  const el = ev.target.closest('[data-bind]');
+  if (!el) return;
+  const [o, k] = leggiPath(el.dataset.bind);
+  o[k] = el.value;
+});
+document.addEventListener('change', async (ev) => {
+  const el = ev.target;
+  if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; render(); return; }
+  const a = el.dataset.actChange;
+  if (a === 'anteprima-eroe') anteprimaEroe();
+  if (a === 'dest') { const s = new Set(S.editor.eroi); el.checked ? s.add(el.value) : s.delete(el.value); S.editor.eroi = [...s]; }
+  if (a === 'libera') S.editor.risposta_libera = el.checked;
+  if (a === 'borsa') aggiornaEroe(el.dataset.h, { borsa_grande: el.checked });
+});
+document.addEventListener('focusout', () => {
+  setTimeout(() => {
+    const att = document.activeElement;
+    if (S.daRidisegnare && !S.editor && !(att && ['INPUT', 'TEXTAREA', 'SELECT'].includes(att.tagName))) render();
+  }, 50);
+});
+
+// ---------- azioni (click) ----------
+const azioni = {
+  vai: (el) => vai(el.dataset.to),
+  authMode: () => { S.authMode = S.authMode === 'login' ? 'registrati' : 'login'; render(); },
+  esci: async () => { S.authMode = 'login'; await sb.auth.signOut(); },
+  'chiudi-dialog': () => chiudiDialog(),
+  'dado-campo': (el) => {
+    const f = el.closest('form');
+    if (el.dataset.lista === 'NOMI') f.nome.value = pick(D.NOMI);
+    else f.oggetto.value = D.OGGETTI_SPECIALI[d4() - 1].nome;
+  },
+  scegli: (el) => scegli(el.dataset.ev, +el.dataset.i, document.getElementById('libero-' + el.dataset.ev)?.value?.trim()),
+  'rispondi-libero': (el) => {
+    const t = document.getElementById('libero-' + el.dataset.ev).value.trim();
+    if (!t) return toast('Scrivi cosa fa il tuo eroe', true);
+    scegli(el.dataset.ev, null, t);
+  },
+  mod: (el) => {
+    const h = eroeDi(el.dataset.h), c = el.dataset.campo, d = +el.dataset.d;
+    let v = Math.max(0, h[c] + d);
+    if (c === 'cuori') v = Math.min(v, h.cuori_max);
+    if (c === 'energie') v = Math.min(v, h.energie_max);
+    if (c === 'cuori_max' || c === 'energie_max') {
+      v = Math.max(c === 'cuori_max' ? 1 : 0, v);
+      const cur = c === 'cuori_max' ? 'cuori' : 'energie';
+      return aggiornaEroe(h.id, { [c]: v, [cur]: Math.min(h[cur] + Math.max(d, 0), v) });
+    }
+    aggiornaEroe(h.id, { [c]: v });
+  },
+  'usa-cibo': (el) => {
+    const h = eroeDi(el.dataset.h), c = el.dataset.cibo, n = c === 'pasti' ? 3 : 1;
+    if (!h[c]) return;
+    aggiornaEroe(h.id, { [c]: h[c] - 1, cuori: Math.min(h.cuori_max, h.cuori + n), energie: Math.min(h.energie_max, h.energie + n) });
+    toast(`Gnam! +${n}♥ +${n}✦`);
+  },
+  'togli-oggetto': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere "${h.oggetti[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { oggetti: h.oggetti.filter((_, i) => i !== +el.dataset.i) }); },
+  'togli-segno': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere il segno "${h.segni[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { segni: h.segni.filter((_, i) => i !== +el.dataset.i) }); },
+  'dado-mod': (el) => { S.dadi.mod = Math.max(-3, Math.min(3, S.dadi.mod + +el.dataset.d)); render(); },
+  tira: async (el) => {
+    const h = mioEroe(), k = el.dataset.attr, n = h[k] + S.dadi.mod;
+    const box = document.getElementById('esito-dadi');
+    box.innerHTML = htmlDadi({ dadi: Array(n > 0 ? n : 2).fill(0) }, true);
+    await sleep(700);
+    S.dadi.ultimo = { ...tiroLocale(n), attributo: k, n: Math.max(n, 0) };
+    box.innerHTML = htmlDadi(S.dadi.ultimo) + htmlVerdetto(S.dadi.ultimo);
+  },
+  'tira-dd': () => { document.getElementById('esito-altro').textContent = `DD: ${D.tiraDD()}`; },
+  'tira-1d': () => { document.getElementById('esito-altro').textContent = `1D: ${d4()}`; },
+  'nuovo-evento': () => { S.editor = { eroi: [], luogo: '', scenario: '', opzioni: [nuovaOpzione()], risposta_libera: true }; render(); },
+  'annulla-editor': () => { if (confirm('Buttare la bozza?')) { S.editor = null; render(); } },
+  'carica-modello': () => {
+    const i = document.getElementById('modello').value;
+    if (i === '') return;
+    const m = D.MODELLI[+i];
+    Object.assign(S.editor, { luogo: m.luogo, scenario: m.scenario, risposta_libera: m.risposta_libera, opzioni: m.opzioni.map(opzioneDaModello) });
+    render();
+  },
+  ispirazione: () => {
+    const a = D.tiraDD(), b = D.tiraDD();
+    const luogo = S.editor.luogo || pick(D.LUOGHI);
+    S.editor.luogo = luogo;
+    S.editor.scenario = (S.editor.scenario ? S.editor.scenario + '\n\n' : '') + `Attraversando ${luogo} scopri ${D.PECULIARITA[a]}… ma ${D.OSTACOLI[b]}.`;
+    toast(`Tabella aree: ${a} / ${b}`);
+    render();
+  },
+  'aggiungi-opzione': () => { S.editor.opzioni.push(nuovaOpzione()); render(); },
+  'togli-opzione': (el) => { S.editor.opzioni.splice(+el.dataset.i, 1); render(); },
+  'aggiungi-effetto': (el) => { const [o, k] = leggiPath(el.dataset.path); o[k].push({ tipo: 'gemme', valore: '' }); render(); },
+  'togli-effetto': (el) => { const [o, k] = leggiPath(el.dataset.path); o[k].splice(+el.dataset.i, 1); render(); },
+  'invia-evento': () => inviaEvento(),
+  'elimina-evento': async (el) => {
+    if (!confirm('Annullare questo evento? Il giocatore non lo vedrà più.')) return;
+    const { error } = await sb.from('events').delete().eq('id', el.dataset.ev);
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render();
+  },
+  risolvi: async (el) => {
+    const id = el.dataset.ev, r = S.risolvi[id];
+    if (!r.esito.trim()) return toast('Scrivi cosa succede', true);
+    el.disabled = true;
+    const { error } = await sb.rpc('risolvi_evento', { p_event: id, p_esito: r.esito.trim(), p_effetti: oggettoEffetti(r.effetti) });
+    if (error) { el.disabled = false; return errore(error); }
+    notifica(id, 'risolto');
+    delete S.risolvi[id];
+    toast('Esito inviato!');
+    await caricaDatiCampagna(); render();
+  },
+  'segna-sessione': async () => {
+    const ora = new Date().toISOString();
+    const { error } = await sb.from('campaigns').update({ ultima_sessione: ora }).eq('id', S.c.id);
+    if (error) return errore(error);
+    S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
+  },
+  condividi: async () => {
+    const testo = `Unisciti alla mia campagna su Always On Cerulea! Apri ${location.origin}, crea un account e usa il codice ${S.c.join_code}`;
+    if (navigator.share) { try { await navigator.share({ text: testo }); } catch {} }
+    else { await navigator.clipboard.writeText(testo); toast('Invito copiato!'); }
+  },
+  'attiva-notifiche': () => attivaNotifiche(),
+  'prova-notifica': async () => {
+    const { data, error } = await sb.functions.invoke('notifica', { body: { action: 'prova' } });
+    if (error) return errore(error);
+    toast(data.inviate ? 'Notifica inviata, controlla!' : 'Nessun dispositivo registrato: premi prima "Attiva".', !data.inviate);
+  },
+};
+
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  ev.preventDefault();
+  Promise.resolve(azioni[el.dataset.act]?.(el)).catch(errore);
+});
+
+// ---------- form ----------
+const forms = {
+  auth: async (f) => {
+    // Supabase vuole un'email: l'username diventa un indirizzo finto a cui non mandiamo mai nulla
+    const email = `${f.username.value.trim().toLowerCase()}@always-on-cerulea.app`, password = f.password.value;
+    if (S.authMode === 'registrati') {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: f.nome.value.trim() } } });
+      if (error) throw error;
+      if (!data.session) toast('Account creato ma non attivo: in Supabase va disattivata la conferma email.', true);
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+  },
+  unisciti: (f) => vai('#/eroe/' + encodeURIComponent(f.codice.value.trim().toUpperCase())),
+  'crea-campagna': async (f) => {
+    const { data, error } = await sb.from('campaigns').insert({ name: f.nome.value.trim(), master_id: S.user.id }).select().single();
+    if (error) throw error;
+    vai(`#/c/${data.id}/opzioni`);
+  },
+  'crea-eroe': async (f) => {
+    const vals = [+f.forza.value, +f.coraggio.value, +f.intuito.value];
+    if (vals.slice().sort().join() !== '1,2,3') return toast('Distribuisci 3, 2 e 1 (una volta ciascuno)', true);
+    const st = D.STIRPI[f.stirpe.value];
+    const { error } = await sb.rpc('unisciti_campagna', {
+      p_code: f.codice.value, p_nome: f.nome.value.trim(), p_stirpe: f.stirpe.value,
+      p_forza: vals[0] + (st.mod.forza || 0), p_coraggio: vals[1] + (st.mod.coraggio || 0), p_intuito: vals[2],
+      p_oggetti: [st.arma, f.oggetto.value], p_capelli: f.capelli.value, p_abiti: f.abiti.value,
+    });
+    if (error) throw error;
+    await caricaCampagne();
+    const c = S.campagne.find((x) => x.join_code === f.codice.value.toUpperCase());
+    toast('Benvenuto a Cerulea!');
+    vai(c ? `#/c/${c.id}/opzioni` : '#/');
+  },
+  'aggiungi-oggetto': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { oggetti: [...h.oggetti, o] }); },
+  'aggiungi-segno': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { segni: [...h.segni, o] }); },
+  profilo: async (f) => {
+    const { error } = await sb.from('profiles').update({ display_name: f.nome.value.trim() }).eq('id', S.user.id);
+    if (error) throw error;
+    S.profile.display_name = f.nome.value.trim(); toast('Salvato');
+  },
+};
+document.addEventListener('submit', (ev) => {
+  const f = ev.target.closest('[data-form]');
+  if (!f) return;
+  ev.preventDefault();
+  const btn = f.querySelector('[type=submit]');
+  if (btn) btn.disabled = true;
+  Promise.resolve(forms[f.dataset.form]?.(f)).catch(errore).finally(() => { if (btn) btn.disabled = false; });
+});
+
+// ---------- avvio ----------
+async function apriDaNotifica() {
+  const id = new URLSearchParams(location.search).get('evento');
+  if (!id || !S.user) return false;
+  const { data } = await sb.from('events').select('campaign_id, campaigns(master_id)').eq('id', id).maybeSingle();
+  if (!data) return false;
+  history.replaceState(null, '', `${location.pathname}${location.search}#/c/${data.campaign_id}/${data.campaigns?.master_id === S.user.id ? 'eventi' : 'avventure'}`);
+  return true;
+}
+
+// Nota: niente chiamate Supabase "await" direttamente nel callback (rischio di blocco), le rimandiamo.
+sb.auth.onAuthStateChange((evento, session) => {
+  const prima = S.user?.id;
+  S.user = session?.user || null;
+  setTimeout(async () => {
+    if (S.user && prima !== S.user.id) {
+      await caricaProfilo();
+      await apriDaNotifica();
+      await route();
+      setTimeout(() => document.querySelector('.evidenza[id^="ev-"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+    } else if (!S.user) {
+      chiudiCampagna(); S.campagne = []; render();
+    }
+  }, 0);
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW', e));
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && S.c) { await caricaDatiCampagna(); if (!S.editor) render(); }
+});

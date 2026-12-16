@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Anteprima grafica</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>.galleria { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; text-align: center; } .galleria .box { margin: 0; }</style>
+</head>
+<body>
+  <div id="app">
+    <h2>Cuori ed energie</h2>
+    <div class="box" id="risorse"></div>
+    <h2>Stirpi (capelli / abiti diversi)</h2>
+    <div class="galleria" id="galleria"></div>
+  </div>
+  <script type="module">
+    import { cuore, energia, spriteEroe } from '/sprite.js';
+    document.getElementById('risorse').innerHTML =
+      `<div class="risorse">${[1, 1, 0].map(cuore).join('')}</div><div class="risorse" style="margin-top:8px">${[1, 1, 1, 0].map(energia).join('')}</div>`;
+    const prove = [['Marroni', 'Verdi'], ['Rossi', 'Blu'], ['Gialli', 'Viola'], ['Neri', 'Rossi'], ['Bianchi', 'Ciano']];
+    document.getElementById('galleria').innerHTML = ['Elfo', 'Aviano', 'Geone', 'Acquariano', 'Piantide']
+      .flatMap((stirpe) => prove.map(([capelli, abiti]) => `<div class="box">${spriteEroe({ stirpe, capelli, abiti }, 3)}<div class="small">${stirpe}</div></div>`)).join('');
+  </script>
+</body>
+</html>
