@@ -242,6 +242,11 @@ function bannerInstalla() {
 }
 
 // ---- Creazione eroe ----
+// Contatore − valore + (comodo al tocco). Gli attributi si scambiano i valori, così restano sempre 3, 2 e 1
+const passo = (campo, nome, val, max, attributo = false) => `<div class="stat"><span class="nome">${nome}</span>
+  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="-1" data-max="${max}" ${attributo ? 'data-scambia="1"' : ''} aria-label="meno ${nome}">−</button>
+  <span class="val" id="val-${campo}">${val}</span><input type="hidden" name="${campo}" value="${val}">
+  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="1" data-max="${max}" ${attributo ? 'data-scambia="1"' : ''} aria-label="più ${nome}">+</button></div>`;
 function vistaCreaEroe(codice) {
   const st = Object.keys(D.STIRPI);
   return `
@@ -255,19 +260,11 @@ function vistaCreaEroe(codice) {
     <select name="stirpe" data-act-change="anteprima-eroe">${st.map((s) => `<option>${s}</option>`).join('')}</select>
     <p class="small muted" id="desc-stirpe"></p>
     <label>Aspetto</label>
-    <div class="attributi">
-      ${[['tipo', 'Tipo', 2], ['acconciatura', 'Acconciatura', 3], ['corporatura', 'Corporatura', 3]].map(([k, nome, n]) => `
-        <div><label style="margin:0" class="small">${nome}</label>
-        <select name="${k}" data-act-change="anteprima-eroe">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}">Tipo ${i + 1}</option>`).join('')}</select></div>`).join('')}
-    </div>
+    ${passo('tipo', 'Tipo', 1, 2)}${passo('acconciatura', 'Acconciatura', 1, 3)}${passo('corporatura', 'Corporatura', 1, 3)}
     <label>Colore</label>
     <div class="colori" id="scelta-colore"></div>
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
-    <div class="attributi">
-      ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => `
-        <div><label style="margin:0" class="small">${a.nome}</label>
-        <select name="${k}" data-act-change="anteprima-eroe">${[3, 2, 1].map((v) => `<option ${v === 3 - i ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}
-    </div>
+    ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => passo(k, a.nome, 3 - i, 3, true)).join('')}
     <p class="small" id="anteprima-attributi"></p>
     <label>Oggetto speciale</label>
     <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
@@ -851,6 +848,17 @@ const azioni = {
     const { error } = await sb.from('campaigns').update({ ultima_sessione: ora }).eq('id', S.c.id);
     if (error) return errore(error);
     S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
+  },
+  passo: (el) => {
+    const f = el.form, campo = el.dataset.campo, v = +f[campo].value, nuovo = v + +el.dataset.d;
+    if (nuovo < 1 || nuovo > +el.dataset.max) return;
+    const imposta = (k, x) => { f[k].value = x; document.getElementById(`val-${k}`).textContent = x; };
+    if (el.dataset.scambia) {
+      const altro = Object.keys(D.ATTRIBUTI).find((k) => k !== campo && +f[k].value === nuovo);
+      if (altro) imposta(altro, v);
+    }
+    imposta(campo, nuovo);
+    anteprimaEroe();
   },
   'elimina-campagna': async (el) => {
     const nome = S.c.name;
