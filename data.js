@@ -111,6 +111,317 @@ export const MODELLI = [
     ],
     risposta_libera: true,
   },
+  // ---- Borgo Cittadella ----
+  {
+    titolo: 'Il borseggiatore',
+    luogo: 'Borgo Cittadella',
+    scenario: "Al mercato del Borgo un ragazzino ti urta e scappa tra le bancarelle. Un attimo dopo ti accorgi che la borsa delle gemme è più leggera.",
+    opzioni: [
+      { testo: 'Lo inseguo tra la folla', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "Inciampi in una cesta di cavoli e il ladro sparisce. Ridono tutti, tranne te.", effetti: { gemme: -10 } },
+        parziale:   { testo: "Lo acchiappi per il colletto, ma metà delle gemme è già finita in un tombino.", effetti: { gemme: -5 } },
+        successo:   { testo: "Lo blocchi in un vicolo. In lacrime ti restituisce tutto e ti rivela un passaggio segreto sotto le mura.", effetti: { segni_add: ['Passaggio sotto le mura del Borgo'] } },
+      } },
+      { testo: 'Chiamo le guardie', esito: { testo: "Le guardie alzano le spalle: «Succede tutti i giorni». Le gemme sono perse.", effetti: { gemme: -10 } } },
+      { testo: 'Lo lascio andare: ha l\'aria affamata', esito: { testo: "Più tardi il ragazzino ti ritrova e ti regala una vecchia chiave «trovata per caso». Hai un amico nel Borgo.", effetti: { gemme: -10, chiavi: 1, segni_add: ['Amico: il piccolo ladro del Borgo'] } } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'La locanda piena',
+    luogo: 'Borgo Cittadella',
+    scenario: "È notte e piove. L'unica locanda aperta ha un solo letto libero, e un viandante incappucciato lo vuole quanto te.",
+    opzioni: [
+      { testo: 'Gli offro di dividere il pasto e la stanza', esito: { testo: "Il viandante è un cartografo. In cambio dell'ospitalità ti segna sulla mappa un sentiero nascosto.", effetti: { pasti: -1, segni_add: ['Sentiero nascosto indicato dal cartografo'] } } },
+      { testo: 'Sfido il viandante a braccio di ferro per il letto', attributo: 'forza', esiti: {
+        fallimento: { testo: "Perdi e dormi nella stalla. Ti svegli indolenzito.", effetti: { energie: -1 } },
+        parziale:   { testo: "Pareggio. Dormite schiena contro schiena: non riposi granché.", effetti: {} },
+        successo:   { testo: "Vinci e dormi come un sasso. Ti svegli in piena forma.", effetti: { cuori: 1, energie: 1 } },
+      } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Villaggio Penna ----
+  {
+    titolo: 'La gallina dalle uova d\'oro',
+    luogo: 'Villaggio Penna',
+    scenario: "Una contadina di Villaggio Penna è disperata: la sua gallina migliore è scappata nel campo dei girasoli giganti. «Ti pago in uova!»",
+    opzioni: [
+      { testo: 'Cerco la gallina tra i girasoli', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Giri a vuoto per ore. Torni a mani vuote e con il naso pieno di polline.", effetti: { energie: -1 } },
+        parziale:   { testo: "La trovi dopo un bel po'. La contadina ti ringrazia con una frittata.", effetti: { spuntini: 1 } },
+        successo:   { testo: "La trovi subito: covava un uovo dorato! La contadina insiste che lo tenga tu.", effetti: { pasti: 1, gemme: 15 } },
+      } },
+      { testo: 'Le dico che ho altro da fare', esito: { testo: "La contadina sospira. Nel villaggio la voce gira in fretta…", effetti: {} } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'La gara di lancio',
+    luogo: 'Villaggio Penna',
+    scenario: "In piazza si tiene la gara annuale di lancio della zucca. Il premio è un sacchetto di gemme, l'iscrizione costa 5 gemme.",
+    opzioni: [
+      { testo: 'Mi iscrivo e lancio con tutte le forze', attributo: 'forza', esiti: {
+        fallimento: { testo: "La zucca ti scivola e finisce sul tetto del sindaco. Applausi ironici.", effetti: { gemme: -5 } },
+        parziale:   { testo: "Arrivi secondo: ti rimborsano l'iscrizione e ti danno una fetta di torta.", effetti: { spuntini: 1 } },
+        successo:   { testo: "Lancio record! Vinci il sacchetto e l'ammirazione del villaggio.", effetti: { gemme: 20 } },
+      } },
+      { testo: 'Guardo la gara mangiando qualcosa', esito: { testo: "Ti godi lo spettacolo e una pannocchia arrostita.", effetti: { spuntini: 1, gemme: -2 } } },
+    ],
+    risposta_libera: false,
+  },
+  // ---- Boscombroso ----
+  {
+    titolo: 'Il cerchio di funghi',
+    luogo: 'Boscombroso',
+    scenario: "In una radura del Boscombroso trovi un cerchio perfetto di funghi luminosi. Nell'aria c'è una musica leggera, ma non vedi nessuno suonare.",
+    opzioni: [
+      { testo: 'Entro nel cerchio', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "Ti gira la testa e ti risvegli ore dopo, fuori dal bosco, senza qualche gemma.", effetti: { gemme: -5, energie: -1 } },
+        parziale:   { testo: "Per un attimo vedi minuscole fate danzare. Ti lasciano un dono, poi svaniscono.", effetti: { energie: 1 } },
+        successo:   { testo: "Le fate ti accolgono nella danza e ti donano un piccolo cuore di cristallo.", effetti: { cuori_max: 1, segni_add: ['Benedizione delle fate del Boscombroso'] } },
+      } },
+      { testo: 'Raccolgo qualche fungo', esito: { testo: "I funghi si spengono appena li tocchi. Sono comunque commestibili… credo.", effetti: { spuntini: 2 } } },
+      { testo: 'Giro largo', esito: { testo: "Meglio non disturbare. Prosegui tranquillo.", effetti: {} } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'Il lupo ferito',
+    luogo: 'Boscombroso',
+    scenario: "Un grosso lupo grigio è intrappolato in una tagliola. Ringhia, ma ha gli occhi stanchi.",
+    opzioni: [
+      { testo: 'Provo ad aprire la tagliola', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "Il lupo ti morde prima di capire che vuoi aiutarlo, poi scappa zoppicando.", effetti: { cuori: -1 } },
+        parziale:   { testo: "Lo liberi con qualche graffio. Il lupo ti fissa a lungo, poi sparisce.", effetti: { cuori: -1, segni_add: ['Il lupo grigio ti deve la vita'] } },
+        successo:   { testo: "Lo liberi senza un graffio. Il lupo ti segue per un tratto, come una guardia.", effetti: { segni_add: ['Alleato: il lupo grigio del Boscombroso'] } },
+      } },
+      { testo: 'Gli lancio un pasto e mi allontano', esito: { testo: "Il lupo mangia e si calma. Forse qualcun altro lo libererà.", effetti: { pasti: -1 } } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Lago del Campione ----
+  {
+    titolo: 'Il pescatore e il pesce parlante',
+    luogo: 'Lago del Campione',
+    scenario: "Un pescatore ti chiama dalla riva: ha preso un pesce che giura di poter esaudire un desiderio se lo liberi. Il pescatore però vuole 10 gemme per lasciarlo andare.",
+    opzioni: [
+      { testo: 'Pago e libero il pesce', esito: { testo: "Il pesce ti strizza l'occhio e sputa una chiave d'argento prima di tuffarsi.", effetti: { gemme: -10, chiavi: 1 } } },
+      { testo: 'Provo a capire se il pesce dice la verità', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Ti convinci che è una truffa e te ne vai. Poco dopo senti un tuffo e una risata.", effetti: {} },
+        parziale:   { testo: "Il pesce ti sussurra un segreto sul lago, ma il pescatore se lo tiene.", effetti: { segni_add: ['Sul fondo del lago c\'è una porta di pietra'] } },
+        successo:   { testo: "Capisci che il pesce è un mago trasformato. Lo liberi convincendo il pescatore, e il mago ti ricompensa.", effetti: { energie_max: 1 } },
+      } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'La barca alla deriva',
+    luogo: 'Lago del Campione',
+    scenario: "Una barca vuota galleggia a qualche bracciata dalla riva. Sul fondo luccica qualcosa.",
+    opzioni: [
+      { testo: 'Nuoto fino alla barca', attributo: 'forza', esiti: {
+        fallimento: { testo: "L'acqua è gelida e la corrente ti respinge. Torni a riva tremando.", effetti: { cuori: -1 } },
+        parziale:   { testo: "La raggiungi a fatica: dentro c'è solo una lanterna rotta e qualche gemma.", effetti: { gemme: 5, energie: -1 } },
+        successo:   { testo: "La raggiungi e la porti a riva. Dentro, un forziere con una chiave e delle gemme.", effetti: { chiavi: 1, gemme: 10 } },
+      } },
+      { testo: 'Aspetto che la corrente la porti a riva', esito: { testo: "Dopo un'ora la barca si arena. Qualcuno è stato più veloce: resta solo una corda.", effetti: { oggetti_add: ['Corda'] } } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Monte Oblio ----
+  {
+    titolo: 'Il ponte di corda',
+    luogo: 'Monte Oblio',
+    scenario: "Sulle pendici del Monte Oblio un ponte di corda sfilacciato attraversa un burrone. Dall'altra parte, l'imbocco di una grotta.",
+    opzioni: [
+      { testo: 'Attraverso il ponte', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "Un'asse cede, resti appeso e risali a fatica. Torni indietro.", effetti: { cuori: -1, energie: -1 } },
+        parziale:   { testo: "Arrivi dall'altra parte con il cuore in gola. Nella grotta trovi delle gemme.", effetti: { gemme: 10, energie: -1 } },
+        successo:   { testo: "Attraversi come se nulla fosse. Nella grotta c'è un piccolo forziere.", effetti: { gemme: 10, chiavi: 1 } },
+      } },
+      { testo: 'Cerco un altro passaggio', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Perdi ore tra le rocce senza trovare nulla.", effetti: { energie: -1 } },
+        parziale:   { testo: "Trovi un sentiero lungo e faticoso, ma sicuro.", effetti: { spuntini: -1 } },
+        successo:   { testo: "Scopri una scala scavata nella roccia, nascosta dall'erba. Qualcuno l'ha usata di recente.", effetti: { segni_add: ['Scala segreta sul Monte Oblio'] } },
+      } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'L\'eremita della vetta',
+    luogo: 'Monte Oblio',
+    scenario: "Un vecchio eremita vive in una capanna di pietra. Dice di poterti insegnare a respirare come la montagna, ma solo se gli porti legna per l'inverno.",
+    opzioni: [
+      { testo: 'Spacco la legna per lui', attributo: 'forza', esiti: {
+        fallimento: { testo: "Ti si spezza l'ascia e l'eremita ti caccia borbottando.", effetti: { energie: -1 } },
+        parziale:   { testo: "Lavori fino a sera. L'eremita ti insegna qualcosa, ma sei esausto.", effetti: { energie: -1, segni_add: ['Allenamento con l\'eremita (a metà)'] } },
+        successo:   { testo: "La catasta è perfetta. L'eremita mantiene la promessa.", effetti: { energie_max: 1 } },
+      } },
+      { testo: 'Gli offro un pasto invece del lavoro', esito: { testo: "L'eremita accetta e ti racconta storie sulla vetta, dove la terra fuma.", effetti: { pasti: -1, segni_add: ['Sulla vetta del Monte Oblio la terra fuma'] } } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Deserto dei Predoni ----
+  {
+    titolo: 'Il miraggio',
+    luogo: 'Deserto dei Predoni',
+    scenario: "Dopo ore sotto il sole vedi un'oasi con palme e acqua limpida. Potrebbe essere vera… o un miraggio.",
+    opzioni: [
+      { testo: 'Corro verso l\'oasi', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Era un miraggio. Ti ritrovi più lontano dal sentiero, assetato.", effetti: { cuori: -1, energie: -1 } },
+        parziale:   { testo: "L'oasi è vera, ma piccola: bevi e riposi un po'.", effetti: { energie: 1 } },
+        successo:   { testo: "L'oasi è vera e c'è un mercante che riposa all'ombra: ti offre datteri in cambio di compagnia.", effetti: { cuori: 1, spuntini: 2 } },
+      } },
+      { testo: 'Mangio qualcosa e resto sul sentiero', esito: { testo: "Prudenza: ti fermi all'ombra di una roccia e recuperi le forze.", effetti: { spuntini: -1, energie: 1 } } },
+    ],
+    risposta_libera: false,
+  },
+  {
+    titolo: 'Il pedaggio dei predoni',
+    luogo: 'Deserto dei Predoni',
+    scenario: "Tre predoni a cavallo di lucertole giganti ti sbarrano la strada. «Pedaggio: 15 gemme. Oppure provaci.»",
+    opzioni: [
+      { testo: 'Pago il pedaggio', esito: { testo: "I predoni intascano e ti lasciano passare, ridendo.", effetti: { gemme: -15 } } },
+      { testo: 'Li affronto', attributo: 'forza', esiti: {
+        fallimento: { testo: "Sono troppi. Ti prendono le gemme e anche qualcosa in più.", effetti: { cuori: -1, gemme: -15 } },
+        parziale:   { testo: "Ne metti in fuga due, il terzo ti ferisce prima di scappare.", effetti: { cuori: -1 } },
+        successo:   { testo: "Li metti in fuga tutti! Uno lascia cadere una mappa del loro nascondiglio.", effetti: { segni_add: ['Mappa del nascondiglio dei predoni'] } },
+      } },
+      { testo: 'Racconto che sono un messaggero del Re', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Non ci cascano. Pedaggio doppio per la bugia.", effetti: { gemme: -20 } },
+        parziale:   { testo: "Esitano, ti fanno lo sconto.", effetti: { gemme: -5 } },
+        successo:   { testo: "Impalliditi, ti scortano fino al confine del deserto.", effetti: {} },
+      } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Palude della Viverna ----
+  {
+    titolo: 'Le luci nella nebbia',
+    luogo: 'Palude della Viverna',
+    scenario: "Nella nebbia della palude si accendono piccole luci azzurre che sembrano indicarti una strada.",
+    opzioni: [
+      { testo: 'Seguo le luci', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Le luci ti portano dritto in una pozza di fango. Ne esci a fatica.", effetti: { cuori: -1 } },
+        parziale:   { testo: "Ti portano a un vecchio altare: sopra c'è un'offerta di gemme. Ne prendi qualcuna.", effetti: { gemme: 5 } },
+        successo:   { testo: "Le luci sono spiriti gentili: ti guidano a una scorciatoia e a una chiave sepolta.", effetti: { chiavi: 1, segni_add: ['Scorciatoia nella Palude della Viverna'] } },
+      } },
+      { testo: 'Le ignoro e seguo il mio istinto', esito: { testo: "Ci metti il doppio, ma arrivi asciutto.", effetti: { energie: -1 } } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'L\'uovo di viverna',
+    luogo: 'Palude della Viverna',
+    scenario: "Tra le canne trovi un nido con un uovo enorme, a scaglie verdi. È ancora caldo. In lontananza si sente un verso acuto.",
+    opzioni: [
+      { testo: 'Prendo l\'uovo', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "La madre arriva prima che tu possa scappare. Lasci l'uovo e fuggi ferito.", effetti: { cuori: -2 } },
+        parziale:   { testo: "Scappi con l'uovo, inseguito da urla furiose. Ora la viverna ti cerca.", effetti: { oggetti_add: ['Uovo di viverna'], segni_add: ['La viverna ti dà la caccia'] } },
+        successo:   { testo: "Ti allontani in silenzio con l'uovo. Nessuno ti ha visto.", effetti: { oggetti_add: ['Uovo di viverna'] } },
+      } },
+      { testo: 'Lo lascio e mi allontano in fretta', esito: { testo: "Saggia scelta. Sulla via del ritorno trovi delle bacche di palude.", effetti: { spuntini: 1 } } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Picchi Ghiacciati ----
+  {
+    titolo: 'La tormenta',
+    luogo: 'Picchi Ghiacciati',
+    scenario: "Una tormenta ti sorprende sui Picchi Ghiacciati. Il vento ulula e non vedi a un metro.",
+    opzioni: [
+      { testo: 'Scavo un riparo nella neve', attributo: 'forza', esiti: {
+        fallimento: { testo: "Il riparo crolla due volte. Passi la notte al gelo.", effetti: { cuori: -1, energie: -1 } },
+        parziale:   { testo: "Il riparo regge, ma fa un freddo cane.", effetti: { energie: -1 } },
+        successo:   { testo: "Un riparo perfetto. Scavando trovi perfino un vecchio zaino congelato con dentro delle gemme.", effetti: { gemme: 10 } },
+      } },
+      { testo: 'Cammino controvento verso una luce lontana', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "La luce sparisce e ti perdi.", effetti: { cuori: -1 } },
+        parziale:   { testo: "Raggiungi una baita vuota. Almeno sei al coperto.", effetti: {} },
+        successo:   { testo: "Raggiungi la baita di un cacciatore che ti offre zuppa calda e un letto.", effetti: { cuori: 1, pasti: 1 } },
+      } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'Lo specchio di ghiaccio',
+    luogo: 'Picchi Ghiacciati',
+    scenario: "In una caverna di ghiaccio trovi una parete liscia come uno specchio. Il tuo riflesso però non si muove come te.",
+    opzioni: [
+      { testo: 'Parlo al riflesso', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Il riflesso ti fa il verso e ti senti stranamente svuotato.", effetti: { energie: -1 } },
+        parziale:   { testo: "Il riflesso ti sussurra una parola che non capisci… ancora.", effetti: { segni_add: ['Parola del riflesso: «Velath»'] } },
+        successo:   { testo: "Il riflesso ti indica un punto della parete: dietro il ghiaccio c'è un frammento luminoso!", effetti: { segni_add: ['Un frammento luminoso è murato nel ghiaccio dei Picchi'] } },
+      } },
+      { testo: 'Rompo lo specchio', attributo: 'forza', esiti: {
+        fallimento: { testo: "Le schegge di ghiaccio ti feriscono.", effetti: { cuori: -1 } },
+        parziale:   { testo: "Lo specchio si incrina e il riflesso sparisce. Dietro, solo roccia.", effetti: {} },
+        successo:   { testo: "Lo specchio esplode in polvere scintillante: in mezzo c'è una chiave di ghiaccio che non si scioglie.", effetti: { oggetti_add: ['Chiave di ghiaccio'] } },
+      } },
+      { testo: 'Esco subito dalla caverna', esito: { testo: "Meglio non scherzare con la magia. Fuori, il sole è tornato.", effetti: {} } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Cittadella Ceruleana ----
+  {
+    titolo: 'Ai piedi della barriera',
+    luogo: 'Cittadella Ceruleana',
+    scenario: "Ti avvicini alla barriera che avvolge la Cittadella. È tiepida al tatto e vibra come una corda. Una sentinella d'ombra pattuglia dall'altra parte.",
+    opzioni: [
+      { testo: 'Studio la barriera da vicino', attributo: 'intuito', esiti: {
+        fallimento: { testo: "La sentinella ti vede: un lampo d'ombra ti colpisce prima che tu riesca a fuggire.", effetti: { cuori: -1 } },
+        parziale:   { testo: "Noti che la barriera si affievolisce per un istante a ogni rintocco della campana della città.", effetti: { segni_add: ['La barriera vacilla ai rintocchi della campana'] } },
+        successo:   { testo: "Capisci che la barriera è legata ai frammenti della Trinità: con tutti e tre si dissolverà.", effetti: { segni_add: ['La barriera cade riunendo la Trinità'] } },
+      } },
+      { testo: 'Lancio un sasso alla sentinella', esito: { testo: "Il sasso rimbalza sulla barriera e la sentinella si gira verso di te, lentamente. Meglio andarsene.", effetti: { energie: -1 } } },
+    ],
+    risposta_libera: true,
+  },
+  // ---- Strada ----
+  {
+    titolo: 'Il mercante ambulante',
+    luogo: '',
+    scenario: "Sulla strada incontri un mercante con un carretto pieno di cianfrusaglie. «Tutto a prezzi da amico!»",
+    opzioni: [
+      { testo: 'Compro una pozione (15 gemme)', esito: { testo: "La pozione è vera. Il mercante ti augura buon viaggio.", effetti: { gemme: -15, oggetti_add: ['Pozione di cuori'] } } },
+      { testo: 'Compro un pasto (5 gemme)', esito: { testo: "Pane, formaggio e un sorriso.", effetti: { gemme: -5, pasti: 1 } } },
+      { testo: 'Contratto sul prezzo di una mappa misteriosa', attributo: 'intuito', esiti: {
+        fallimento: { testo: "Paghi troppo per una mappa disegnata da un bambino.", effetti: { gemme: -10 } },
+        parziale:   { testo: "Prezzo giusto, ma la mappa è vaga.", effetti: { gemme: -5, segni_add: ['Mappa vaga di un tesoro sepolto'] } },
+        successo:   { testo: "Te la regala pur di liberarsene. La mappa è autentica!", effetti: { segni_add: ['Mappa autentica di un tesoro sepolto'] } },
+      } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'Il bivio',
+    luogo: '',
+    scenario: "Arrivi a un bivio. Il cartello è stato divelto. Un sentiero sale tra le rocce, l'altro scende verso un ruscello.",
+    opzioni: [
+      { testo: 'Prendo il sentiero in salita', attributo: 'forza', esiti: {
+        fallimento: { testo: "Salita infinita e niente in cima. Torni indietro sfinito.", effetti: { energie: -1 } },
+        parziale:   { testo: "Faticoso, ma dall'alto vedi bene dove andare.", effetti: {} },
+        successo:   { testo: "In cima trovi un vecchio nido d'aquila con dentro delle gemme.", effetti: { gemme: 10 } },
+      } },
+      { testo: 'Scendo verso il ruscello', esito: { testo: "Ti rinfreschi e trovi delle more selvatiche.", effetti: { spuntini: 1 } } },
+    ],
+    risposta_libera: true,
+  },
+  {
+    titolo: 'Il viandante ferito',
+    luogo: '',
+    scenario: "Sul ciglio della strada un viandante ferito ti chiede aiuto. Dice di essere stato attaccato da goblin poco lontano.",
+    opzioni: [
+      { testo: 'Gli do uno spuntino e lo accompagno al villaggio', esito: { testo: "Il viandante è un fabbro. Per ringraziarti ti affila l'arma e ti promette un favore.", effetti: { spuntini: -1, segni_add: ['Il fabbro ti deve un favore'] } } },
+      { testo: 'Vado a cercare i goblin', attributo: 'coraggio', esiti: {
+        fallimento: { testo: "I goblin erano più di quanti pensassi. Ti ritiri con le ossa rotte.", effetti: { cuori: -2 } },
+        parziale:   { testo: "Li metti in fuga, ma uno ti colpisce. Recuperi la borsa del viandante.", effetti: { cuori: -1, gemme: 10 } },
+        successo:   { testo: "Li sbaragli e recuperi tutto il bottino rubato.", effetti: { gemme: 15, chiavi: 1 } },
+      } },
+    ],
+    risposta_libera: true,
+  },
 ];
 
 // 8 colori per stirpe (Colore 1-8): tingono la zona magenta degli sprite

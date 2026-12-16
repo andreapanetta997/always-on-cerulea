@@ -587,7 +587,8 @@ function editorEvento() {
   return `<div class="box">
     <div class="row spread"><h2 style="margin:0">Nuovo evento</h2><button class="mini secondario" data-act="annulla-editor">Annulla</button></div>
     <label>Modello di partenza</label>
-    <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${D.MODELLI.map((m, i) => `<option value="${i}">${esc(m.titolo)}</option>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
+    <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${[...new Set(D.MODELLI.map((m) => m.luogo || 'In viaggio'))].map((l) => `<optgroup label="${esc(l)}">${
+      D.MODELLI.map((m, i) => (m.luogo || 'In viaggio') === l ? `<option value="${i}">${esc(m.titolo)}</option>` : '').join('')}</optgroup>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
     <label>A chi lo mandi?</label>
     <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" style="width:auto" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('')}</div>
     <p class="small muted">Se scegli più eroi, ognuno riceve la sua copia e risponde da solo.</p>
