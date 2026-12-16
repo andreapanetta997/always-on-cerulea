@@ -185,3 +185,13 @@ details summary { cursor: pointer; font-family: var(--pixel); font-size: 9px; pa
 .colore input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .colore:has(input:checked) { outline: 3px solid #f0c040; outline-offset: 2px; }
 .colore:has(input:focus-visible) { outline: 3px dashed #f0c040; outline-offset: 2px; }
+.scelta-stirpe { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.box label.tasto-stirpe {
+  position: relative; margin: 0; text-align: center; cursor: pointer; touch-action: manipulation;
+  font-family: var(--pixel); font-size: 9px; padding: 14px 4px;
+  color: var(--pergamena); background: var(--notte-3); border: var(--bordo) solid #0b0e20;
+  box-shadow: inset -3px -3px 0 #1a2050, inset 3px 3px 0 #3d4890;
+}
+.tasto-stirpe input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tasto-stirpe:has(input:checked) { color: #fff; text-shadow: 2px 2px 0 #0b0e20; background: var(--ceruleo); box-shadow: inset -3px -3px 0 #175a95, inset 3px 3px 0 #5fb4ff; outline: 3px solid #f0c040; outline-offset: 2px; }
+.tasto-stirpe:has(input:focus-visible) { outline: 3px dashed #f0c040; outline-offset: 2px; }

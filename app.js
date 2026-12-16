@@ -257,7 +257,7 @@ function vistaCreaEroe(codice) {
     <label>Nome dell'eroe</label>
     <div class="row"><input name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">🎲</button></div>
     <label>Stirpe</label>
-    <select name="stirpe" data-act-change="anteprima-eroe">${st.map((s) => `<option>${s}</option>`).join('')}</select>
+    <div class="scelta-stirpe">${st.map((s, i) => `<label class="tasto-stirpe"><input type="radio" name="stirpe" value="${s}" ${i ? '' : 'checked'} data-act-change="anteprima-eroe">${s}</label>`).join('')}</div>
     <p class="small muted" id="desc-stirpe"></p>
     <label>Aspetto</label>
     ${passo('tipo', 'Tipo', 1, 2)}${passo('acconciatura', 'Acconciatura', 1, 3)}${passo('corporatura', 'Corporatura', 1, 3)}
