@@ -406,6 +406,7 @@ async function atterra(strato, dove) {
   strato.remove();
   gruppo?.classList.replace('attesa', 'mostra');
 }
+const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
 function htmlVerdetto(t) {
   if (!t) return '';
   return `<div class="verdetto ${t.fascia}">${t.molto_riuscita ? 'Molto riuscita!' : VERDETTI[t.fascia]}${t.attributo ? ` <span class="small">(${D.ATTRIBUTI[t.attributo].nome} ${t.n}D)</span>` : ''}</div>`;
