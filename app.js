@@ -131,7 +131,7 @@ async function caricaCampagne() {
     }
   }
   // minigioco di oggi già fatto? e la serie di ieri, per l'avviso in Home
-  const mini = hs?.length ? (await sb.from('minigiochi').select('hero_id,giorno,serie').in('hero_id', hs.map((h) => h.id)).gte('giorno', giornoRoma(1))).data || [] : [];
+  const mini = hs?.length ? (await sb.from('minigiochi').select('hero_id,giorno,serie,riposo').in('hero_id', hs.map((h) => h.id)).gte('giorno', giornoRoma(7))).data || [] : [];
   S.campagne = (cs || []).map((c) => {
     const eroe = (hs || []).find((h) => h.campaign_id === c.id);
     const suoi = eroe ? mini.filter((m) => m.hero_id === eroe.id) : [];
@@ -141,7 +141,7 @@ async function caricaCampagne() {
       eroe,
       pendenti: pendenti[c.id] || 0,
       minigioco: !!eroe && !suoi.some((m) => m.giorno === giornoRoma()),
-      serie: suoi.find((m) => m.giorno === giornoRoma(1))?.serie || 0,
+      serie: serieViva(suoi),
     };
   });
 }
@@ -472,6 +472,15 @@ const traQuanto = () => {
   const min = 24 * 60 - (h * 60 + m);
   return min >= 60 ? `${Math.floor(min / 60)} ${min < 120 ? 'ora' : 'ore'}` : `${min} minuti`;
 };
+// serie ancora viva: ieri giocato, oppure altroieri con il riposo settimanale non ancora usato (come gioca_minigioco)
+const serieViva = (miei) => {
+  const g = (n) => miei.find((m) => m.giorno === giornoRoma(n));
+  if (g(1)) return g(1).serie;
+  const riposoUsato = miei.some((m) => m.riposo && m.giorno > giornoRoma(7));
+  return g(2) && !riposoUsato ? g(2).serie : 0;
+};
+// lunedì della settimana corrente (ora di Roma), per l'obiettivo di gruppo
+const lunediRoma = () => { const d = new Date(giornoRoma() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
 const RISCHIO = [20, 35, 45, 55, 65]; // % di perdere tutto a ogni colpo: uguale a esito_minigioco sul server
 const MINIGIOCHI = {
   cespugli: { nome: 'Cespugli', tipo: 'scegli', n: 6, disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
@@ -491,7 +500,9 @@ function boxMinigioco(eroe, prova = null) {
   const p = prova ? S.prove[prova] : miei.find((m) => m.giorno === giornoRoma());
   const gioco = prova || p?.gioco || t?.gioco || 'bivacco', g = MINIGIOCHI[gioco];
   const finita = p?.stato === 'fine';
-  const serie = p ? p.serie : miei.find((m) => m.giorno === giornoRoma(1))?.serie || 0;
+  const serie = p ? p.serie : serieViva(miei);
+  // obiettivo di gruppo: ogni eroe della campagna con 5 partite finite da lunedì
+  const lun = lunediRoma(), pronti = prova ? 0 : S.eroi.filter((x) => S.minigiochi.filter((m) => m.hero_id === x.id && m.stato === 'fine' && m.giorno >= lun).length >= 5).length;
   const tasto = (mossa, testo, cls = '') => `<button class="${cls}" data-act="minigioco" data-gioco="${gioco}" data-mossa="${mossa}" ${prova ? 'data-prova="1"' : ''}>${testo}</button>`;
   // appena rivelato: le icone del premio schizzano fuori (oro per chiave e spuntino), il "niente" fa spallucce
   const premio = () => {
@@ -533,7 +544,8 @@ function boxMinigioco(eroe, prova = null) {
     <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">${serie ? `${ic('fiamma')} ${serie} ${serie === 1 ? 'giorno' : 'giorni'}` : `${ic('fiamma')} nuova serie`}</span></div>
     <p class="small">${finita ? (prova ? 'Prova finita: nessun premio reale.' : `Per oggi hai già tentato la sorte. Nuovo tentativo tra ${traQuanto()}.`) : `${prova ? 'Prova, nessun premio reale. ' : ''}${!p && serie ? `<b>Non perdere la serie di ${serie} ${serie === 1 ? 'giorno' : 'giorni'}!</b> ` : ''}${g.invito}`}</p>
     ${corpo}
-    ${prova && finita ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>`}
+    ${prova && finita ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}. Un giorno saltato a settimana non spezza la serie.</p>
+    ${S.eroi.length > 1 ? `<p class="small">${ic('chiave')} Obiettivo del gruppo: tutti giocano 5 giorni da lunedì, +1 chiave a testa. <b>${pronti}/${S.eroi.length}</b> eroi ci sono già.</p>` : ''}`}
   </div>`;
 }
 
@@ -1096,6 +1108,8 @@ const azioni = {
     if (oste) { S.atterra = null; atterra(strato, document.querySelector(`.minigioco[data-gioco="oste"] .dadi.attesa`)?.closest('.minigioco')); }
     if (data.perso) toast(MINIGIOCHI[gioco].perdita, true);
     if (data.bonus) toast(`🔥 ${data.serie} giorni di fila: +3 gemme bonus!`);
+    if (data.gruppo) toast('Obiettivo del gruppo raggiunto: +1 chiave a testa!');
+    if (data.riposo) toast('Ieri hai saltato, ma il riposo settimanale ha salvato la serie!');
   },
   // Pesca: il galleggiante va sotto dopo 1,5–4,5 s e resta giù 0,7 s; il tiro conta solo in quella finestra
   // Partita vera: è il server a decidere quando abbocca e a giudicare il tiro (gioca_minigioco, casella 2 = lancio)
