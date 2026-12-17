@@ -457,7 +457,7 @@ const traQuanto = () => {
   const min = 24 * 60 - (h * 60 + m);
   return min >= 60 ? `${Math.floor(min / 60)} ${min < 120 ? 'ora' : 'ore'}` : `${min} minuti`;
 };
-const RISCHIO = [15, 25, 35, 50, 70]; // % di perdere tutto a ogni colpo: uguale a esito_minigioco sul server
+const RISCHIO = [20, 35, 45, 55, 65]; // % di perdere tutto a ogni colpo: uguale a esito_minigioco sul server
 const MINIGIOCHI = {
   cespugli: { nome: 'Cespugli', tipo: 'scegli', n: 6, disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
   rocce: { nome: 'Rocce', tipo: 'scegli', n: 6, disegno: roccia, invito: 'Spacca una roccia: a volte dentro c\'è qualcosa che luccica.' },

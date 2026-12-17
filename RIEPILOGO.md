@@ -162,10 +162,19 @@ Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, p
   | Deserto | Sabbie | scava o fermati: +1 gemma a colpo, rischio 15/25/35/50/70% di perdere tutto |
   | Picchi innevati | Lastrone di ghiaccio | come le sabbie |
   | Villaggio, città | Dadi con l'oste | 2d4 contro 2d4: vittoria 2 gemme, pareggio 1 |
-  | Nessun segnaposto | Bivacco | legna (gemme), caccia (spuntino o pasto), riposo (+1 energia) |
+  | Nessun segnaposto | Bivacco | legna (gemme), caccia (spuntino o pasto), riposo (+1 o +2 energie) |
 
 - **Regole:** un tentativo al giorno per eroe, a ora italiana. Gli esiti li calcola il server, con `esito_minigioco` e `gioca_minigioco`. Le scelte a rischio restano aperte finché il giocatore si ferma o perde.
-- **Premi:** cespugli, rocce e luci danno niente 40%, 1 gemma 40%, 2 gemme 15%, spuntino 4%, chiave 1%. Ogni 7 giorni di fila si aggiungono +3 gemme.
+- **Premi** (riequilibrati il 18/12/2026: ogni terreno rende circa 1 gemma al giorno, contando spuntino = 1, chiave e pasto = 3, energia = 0,5):
+  | Gioco | Probabilità | Media |
+  |---|---|---|
+  | Cespugli, rocce, luci | niente 28%, 1 gemma 45%, 2 gemme 21%, spuntino 5%, chiave 1% | 0,95 |
+  | Pesca (preso in tempo) | niente 18%, 1 gemma 47%, 2 gemme 25%, spuntino 8%, chiave 2% | 1,1 |
+  | Sabbie, ghiaccio | rischio a ogni colpo 20, 35, 45, 55, 65%; conviene fermarsi a 2 | 1,04 |
+  | Oste | 2d4 contro 2d4: vittoria 2 gemme, pareggio 1 | 1,0 |
+  | Bivacco | legna: 1 gemma 50%, 2 gemme 20% · caccia: spuntino 40%, pasto 15% · riposo: +1 energia 70%, +2 energie 20% | 0,9 · 0,85 · 0,55 |
+
+  Ogni 7 giorni di fila si aggiungono +3 gemme. Le probabilità stanno in `esito_minigioco` sul server; il rischio va tenuto uguale a `RISCHIO` in `app.js`.
 - **Dove si vede:** le giocate sono nella tabella `minigiochi`. Il master le trova nel Diario, sotto "Minigiochi".
 - **Debug:** con `DEBUG = true` in `app.js`, l'account Test vede tutti gli 8 giochi in versione di prova (`prova_minigioco`), senza premi veri né limite giornaliero.
 - **Pesca:** il risultato del tiro lo comunica il telefono, quindi chi conosce il codice potrebbe barare. Vale lo stesso di oggi, perché ogni giocatore può già modificare la propria scheda.
