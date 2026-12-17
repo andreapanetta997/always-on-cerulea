@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, disegnaSprite } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -10,11 +10,6 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const app = document.getElementById('app');
-// Disegna ogni sprite eroe appena compare nella pagina
-new MutationObserver(() => app.querySelectorAll('canvas[data-eroe]:not([data-fatto])').forEach((c) => {
-  c.dataset.fatto = '1';
-  disegnaSprite(c, D.COLORI_STIRPE).catch((e) => console.warn('Sprite mancante', e));
-})).observe(app, { childList: true, subtree: true });
 const S = {
   user: null, profile: null,
   campagne: [],          // [{...campaign, ruolo, eroe}]
@@ -261,9 +256,7 @@ function vistaCreaEroe(codice) {
     <div class="scelta-stirpe">${st.map((s, i) => `<label class="tasto-stirpe"><input type="radio" name="stirpe" value="${s}" ${i ? '' : 'checked'} data-act-change="anteprima-eroe">${s}</label>`).join('')}</div>
     <p class="small muted" id="desc-stirpe"></p>
     <label>Aspetto</label>
-    ${passo('tipo', 'Tipo', 1, 2)}${passo('acconciatura', 'Acconciatura', 1, 3)}${passo('corporatura', 'Corporatura', 1, 3)}
-    <label>Colore</label>
-    <div class="colori" id="scelta-colore"></div>
+    ${passo('tipo', 'Tipo', 1, 2)}${passo('corporatura', 'Corporatura', 1, 3)}
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
     ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => passo(k, a.nome, 3 - i, 3, true)).join('')}
     <p class="small" id="anteprima-attributi"></p>
@@ -275,7 +268,7 @@ function vistaCreaEroe(codice) {
   </form>`;
 }
 
-const aspettoDa = (f) => ({ tipo: +f.tipo.value, acconciatura: +f.acconciatura.value, corporatura: +f.corporatura.value, colore: +f.colore.value });
+const aspettoDa = (f) => ({ tipo: +f.tipo.value, acconciatura: 1, corporatura: +f.corporatura.value, colore: 1 });
 
 function anteprimaEroe() {
   const f = document.querySelector('[data-form="crea-eroe"]');
@@ -284,11 +277,7 @@ function anteprimaEroe() {
   const v = (k) => +f[k].value + (s.mod[k] || 0);
   const somma = [+f.forza.value, +f.coraggio.value, +f.intuito.value].sort().join();
   document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
-  const colore = +(f.colore?.value || 1);
-  document.getElementById('scelta-colore').innerHTML = D.COLORI_STIRPE[f.stirpe.value].map((c, i) => `
-    <label class="colore" style="background:${c}" title="Colore ${i + 1}"><input type="radio" name="colore" value="${i + 1}"
-      ${i + 1 === colore ? 'checked' : ''} data-act-change="anteprima-eroe" aria-label="Colore ${i + 1}"></label>`).join('');
-  if (SPRITE_EROI) document.getElementById('sprite-anteprima').innerHTML = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 4);
+  if (SPRITE_EROI) document.getElementById('sprite-anteprima').innerHTML = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 220);
   document.getElementById('anteprima-attributi').innerHTML = somma !== '1,2,3'
     ? '<span class="chip neg">Usa ogni valore (3, 2, 1) una sola volta</span>'
     : `Valori finali: <b>Forza ${v('forza')}</b> · <b>Coraggio ${v('coraggio')}</b> · <b>Intuito ${v('intuito')}</b>`;
@@ -436,7 +425,7 @@ function schedaEroe(h, modificabile) {
   };
   const st = D.STIRPI[h.stirpe];
   return `<div class="box">
-    <div class="row" style="flex-wrap:nowrap;gap:14px">${SPRITE_EROI ? spriteEroe(h, 2) : ''}<div><h2 style="margin:0 0 4px">${esc(h.name)}</h2>
+    <div class="row" style="flex-wrap:nowrap;gap:14px">${SPRITE_EROI ? spriteEroe(h, 110) : ''}<div><h2 style="margin:0 0 4px">${esc(h.name)}</h2>
       <span class="muted small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
     <p class="small">✨ ${esc(st?.speciale || '')}</p>
     <div class="row spread" style="margin-top:10px"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>

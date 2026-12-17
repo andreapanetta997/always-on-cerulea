@@ -424,11 +424,3 @@ export const MODELLI = [
   },
 ];
 
-// 8 colori per stirpe (Colore 1-8): tingono la zona magenta degli sprite
-export const COLORI_STIRPE = {
-  Elfo: ['#3f7a3a', '#a8b850', '#e8d0a0', '#5aa040', '#8ac070', '#2a3a6a', '#6a5040', '#e0e0d8'],
-  Aviano: ['#c8322e', '#e05a2a', '#5a3a6a', '#2f5fd0', '#3a8af0', '#8ad0f0', '#d8d8e0', '#8a5a3a'],
-  Geone: ['#8a8a96', '#6a6a78', '#a8a4a0', '#5a7a5a', '#9a9aa8', '#7a6a8a', '#a070c0', '#8a7a60'],
-  Acquariano: ['#2f6fd0', '#3a9ae0', '#3ac8e0', '#2ab0b0', '#3a5ad0', '#4a3aa0', '#8a4ac0', '#a050c0'],
-  Piantide: ['#3f8a2a', '#6aa83a', '#7a5a3a', '#d080a0', '#f0a0c0', '#e8772a', '#f0c83a', '#c8a040'],
-};

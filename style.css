@@ -179,12 +179,6 @@ details summary { cursor: pointer; font-family: var(--pixel); font-size: 9px; pa
 .dialog-bg { position: fixed; inset: 0; background: rgba(5,7,18,.8); z-index: 40; display: grid; place-items: center; padding: 14px; }
 .dialog-bg .box { max-width: 520px; width: 100%; max-height: 90dvh; overflow: auto; }
 @media (min-width: 600px) { body { font-size: 22px; } h1 { font-size: 13px; } }
-.sprite { image-rendering: pixelated; }
-.colori { display: flex; flex-wrap: wrap; gap: 6px; }
-.colore { position: relative; width: 30px; height: 30px; margin: 0; border: 3px solid #1a1426; cursor: pointer; box-shadow: 2px 2px 0 rgba(0,0,0,.35); }
-.colore input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.colore:has(input:checked) { outline: 3px solid #f0c040; outline-offset: 2px; }
-.colore:has(input:focus-visible) { outline: 3px dashed #f0c040; outline-offset: 2px; }
 .scelta-stirpe { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .box label.tasto-stirpe {
   position: relative; margin: 0; text-align: center; cursor: pointer; touch-action: manipulation;
