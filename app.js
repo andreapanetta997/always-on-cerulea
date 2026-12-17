@@ -190,7 +190,7 @@ function aggiornaLive() {
     await caricaDatiCampagna();
     // non ridisegnare mentre il master sta scrivendo un evento o qualcuno sta scrivendo
     const scrivendo = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-    if (S.editor || scrivendo) { S.daRidisegnare = true; return; }
+    if (S.editor || scrivendo || S.pescaAttiva) { S.daRidisegnare = true; return; }
     render();
   }, 400);
 }
@@ -1064,11 +1064,12 @@ const azioni = {
   'minigioco-prova-reset': (el) => { delete S.prove[el.dataset.gioco]; render(); },
   // Una mossa: sul server vero (gioca_minigioco) o, in debug, solo l'esito senza salvare (prova_minigioco)
   minigioco: async (el) => {
+    let pesca = null;
     if (el.classList.contains('pesca-tira')) {
-      clearTimeout(S.pescaT1); clearTimeout(S.pescaT2);
-      const ora = performance.now(), preso = ora >= S.pesca.da && ora <= S.pesca.a;
-      el.dataset.mossa = preso ? 1 : 0;
-      toast(preso ? 'Abboccato!' : ora < S.pesca.da ? 'Troppo presto: il pesce scappa!' : 'Troppo tardi: il pesce è scappato!', !preso);
+      clearTimeout(S.pescaT1); clearTimeout(S.pescaT2); S.pescaAttiva = false;
+      const ora = performance.now();
+      pesca = ora < S.pesca.da ? 'presto' : 'tardi';
+      el.dataset.mossa = ora >= S.pesca.da && ora <= S.pesca.a ? 1 : 0; // vale solo in prova: nella partita vera giudica il server
     }
     const h = mioEroe(), gioco = el.dataset.gioco, prova = !!el.dataset.prova, mossa = +el.dataset.mossa;
     const box = el.closest('.minigioco');
@@ -1080,6 +1081,10 @@ const azioni = {
       : sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: gioco, p_casella: mossa });
     const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(4, 1100) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
     if (error) { strato?.remove(); errore(error); return render(); }
+    if (pesca) {
+      const preso = prova ? mossa === 1 : data.dati?.preso;
+      toast(preso ? 'Abboccato!' : pesca === 'presto' ? 'Troppo presto: il pesce scappa!' : 'Troppo tardi: il pesce è scappato!', !preso);
+    }
     let id = data.id;
     if (prova) {
       id = `prova-${gioco}`;
@@ -1093,11 +1098,19 @@ const azioni = {
     if (data.bonus) toast(`🔥 ${data.serie} giorni di fila: +3 gemme bonus!`);
   },
   // Pesca: il galleggiante va sotto dopo 1,5–4,5 s e resta giù 0,7 s; il tiro conta solo in quella finestra
-  'pesca-lancia': (el) => {
+  // Partita vera: è il server a decidere quando abbocca e a giudicare il tiro (gioca_minigioco, casella 2 = lancio)
+  'pesca-lancia': async (el) => {
     const box = el.closest('.minigioco'), lago = box.querySelector('.lago'), tira = box.querySelector('.pesca-tira');
+    el.disabled = true;
+    let attesa = 1500 + Math.random() * 3000;
+    if (!tira.dataset.prova) {
+      const { data, error } = await sb.rpc('gioca_minigioco', { p_hero: mioEroe().id, p_gioco: 'pesca', p_casella: 2 });
+      if (error) { el.disabled = false; return errore(error); }
+      attesa = data.attesa; S.pescaAttiva = true;
+    }
     el.hidden = true; tira.hidden = false;
     lago.classList.add('lanciato');
-    const attesa = 1500 + Math.random() * 3000, ora = performance.now();
+    const ora = performance.now();
     S.pesca = { da: ora + attesa, a: ora + attesa + 700 };
     clearTimeout(S.pescaT1); clearTimeout(S.pescaT2);
     S.pescaT1 = setTimeout(() => lago.classList.add('abbocca'), attesa);
