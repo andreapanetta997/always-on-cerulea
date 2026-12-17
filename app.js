@@ -32,6 +32,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const d4 = () => 1 + Math.floor(Math.random() * 4);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Bozze del master (editor e verdetti) nel telefono: iOS può ricaricare l'app se si passa ad altro
+const bozza = {
+  chiave: () => S.c && 'bozza-' + S.c.id,
+  salva() { if (!S.c) return; const v = { editor: S.editor, risolvi: S.risolvi }; localStorage.setItem(this.chiave(), JSON.stringify(v)); },
+  leggi() { try { return S.c && JSON.parse(localStorage.getItem(this.chiave()) || 'null'); } catch { return null; } },
+};
 // Doppio tocco per le azioni che non si annullano: il primo arma il tasto (per 4 s), il secondo conferma
 function confermato(el, avviso = 'Tocca di nuovo per confermare') {
   if (el.classList.contains('armato')) return true;
@@ -85,6 +91,10 @@ window.addEventListener('hashchange', () => route());
 
 async function route() {
   if (!S.user) return render();
+  document.body.classList.add('caricando');
+  try { await routeDentro(); } finally { document.body.classList.remove('caricando'); }
+}
+async function routeDentro() {
   const [, sez, id, tab] = (location.hash || '#/').split('/');
   if (sez === 'c' && id) {
     if (!S.c || S.c.id !== id) await apriCampagna(id);
@@ -139,7 +149,7 @@ async function caricaCampagne() {
 async function apriCampagna(id) {
   const { data: c, error } = await sb.from('campaigns').select('*').eq('id', id).maybeSingle();
   if (error || !c) { toast('Campagna non trovata', true); S.c = null; return; }
-  S.c = c; S.editor = null; S.risolvi = {};
+  S.c = c; S.editor = null; S.risolvi = bozza.leggi()?.risolvi || {};
   await caricaDatiCampagna();
   if (S.canale) sb.removeChannel(S.canale);
   S.canale = sb.channel('c-' + id)
@@ -191,7 +201,7 @@ function render() {
   if (!S.user) return (app.innerHTML = vistaAuth());
   const [, sez, arg] = (location.hash || '#/').split('/');
   if (sez === 'eroe') { app.innerHTML = vistaCreaEroe(decodeURIComponent(arg || '')); return anteprimaEroe(); }
-  if (sez === 'c' && S.c) return (app.innerHTML = vistaCampagna());
+  if (sez === 'c' && S.c) { if (isMaster()) bozza.salva(); return (app.innerHTML = vistaCampagna()); }
   app.innerHTML = vistaHome();
 }
 
@@ -209,9 +219,9 @@ function vistaAuth() {
   <div class="logo">ALWAYS ON<big>CERULEA</big>l'avventura continua tra una sessione e l'altra</div>
   <form class="box" data-form="auth">
     <h2 style="margin-top:0">${reg ? 'Nuovo avventuriero' : 'Bentornato, eroe'}</h2>
-    ${reg ? `<label>Il tuo nome (quello vero, non dell'eroe)</label><input name="nome" required maxlength="40" autocomplete="nickname">` : ''}
-    <label>Username</label><input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9._\\-]+" title="Lettere, numeri, punto, trattino e trattino basso" autocomplete="username" autocapitalize="none" spellcheck="false">
-    <label>Password</label><input name="password" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    ${reg ? `<label for="f-nome">Il tuo nome (quello vero, non dell'eroe)</label><input id="f-nome" name="nome" required maxlength="40" autocomplete="nickname">` : ''}
+    <label for="f-user">Username</label><input id="f-user" name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9._\\-]+" title="Lettere, numeri, punto, trattino e trattino basso" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <label for="f-pass">Password</label><input id="f-pass" name="password" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}">
     <p></p>
     <button class="full" type="submit">${reg ? 'Crea account' : 'Entra'}</button>
     <p style="text-align:center"><button type="button" class="link" data-act="authMode">${reg ? 'Hai già un account? Entra' : 'Prima volta? Crea un account'}</button></p>
@@ -268,11 +278,12 @@ function vistaCreaEroe(codice) {
   const st = Object.keys(D.STIRPI);
   return `
   ${barra('Nuovo eroe', '#/')}
+  ${S.nomeCampagna ? `<p class="small">Ti unisci a <b>${esc(S.nomeCampagna)}</b>.</p>` : ''}
   <form class="box pergamena" data-form="crea-eroe">
     <input type="hidden" name="codice" value="${esc(codice)}">
     ${SPRITE_EROI ? '<div class="sprite-anteprima" id="sprite-anteprima"></div>' : ''}
-    <label>Nome dell'eroe</label>
-    <div class="row"><input name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">${ic('dado')}</button></div>
+    <label for="f-eroe">Nome dell'eroe</label>
+    <div class="row"><input id="f-eroe" name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">${ic('dado')}</button></div>
     <label>Stirpe</label>
     <div class="scelta-stirpe">${st.map((s, i) => `<label class="tasto-stirpe"><input type="radio" name="stirpe" value="${s}" ${i ? '' : 'checked'} data-act-change="anteprima-eroe">${s}</label>`).join('')}</div>
     <p class="small muted" id="desc-stirpe"></p>
@@ -281,8 +292,8 @@ function vistaCreaEroe(codice) {
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
     ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => tasti(k, a.nome, 3 - i, 3, 'valore-attributo')).join('')}
     <p class="small" id="anteprima-attributi"></p>
-    <label>Oggetto speciale</label>
-    <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
+    <label for="f-oggetto">Oggetto speciale</label>
+    <div class="row"><select id="f-oggetto" name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
     <button type="button" class="icona secondario" data-act="dado-campo" data-campo="oggetto" data-lista="OGGETTI" title="Tira l'oggetto">${ic('dado')}</button></div>
     <p class="small muted">Partirai con 3 cuori, 3 energie, 15 gemme, una borsa piccola (4 slot) e l'arma della tua stirpe.</p>
     <button class="full" type="submit">Entra a Cerulea</button>
@@ -329,7 +340,7 @@ function vistaCampagna() {
   }
   return `
   ${barra(S.c.name, '#/')}
-  <div class="tabs">${tabs.map(([k, l, n]) => `<button class="${S.tab === k ? 'attivo' : ''}" data-act="vai" data-to="#/c/${S.c.id}/${k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}</div>
+  <div class="tabs">${tabs.map(([k, l, n]) => `<button class="${S.tab === k ? 'attivo' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="vai" data-to="#/c/${S.c.id}/${k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}</div>
   ${corpo}`;
 }
 
@@ -441,7 +452,11 @@ function tabAvventure(eroe) {
   const miei = S.eventi.filter((e) => e.hero_id === eroe.id);
   const attesa = miei.filter((e) => e.stato === 'in_attesa');
   const altri = miei.filter((e) => e.stato !== 'in_attesa');
+  const ciao = S.benvenuto; S.benvenuto = null; // solo alla prima apertura dopo la creazione
   return `
+  ${ciao ? `<div class="box pergamena benvenuto"><h2 style="margin-top:0">Benvenuto a Cerulea, ${esc(ciao)}!</h2>
+    <p>Qui arrivano gli scenari del master: scegli cosa fa il tuo eroe e tira i dadi.</p>
+    <p>Ogni giorno, qui sotto, c'è anche un minigioco che dipende da dove si trova il gruppo sulla mappa.</p></div>` : ''}
   ${bannerNotifiche()}
   ${boxMinigioco(eroe)}
   ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
@@ -531,7 +546,7 @@ function cardEventoGiocatore(e) {
       <div class="scenario">${esc(e.scenario)}</div>
       ${e.opzioni.map((o, i) => `<button class="opzione" data-act="scegli" data-ev="${e.id}" data-i="${i}">
         <span>▶ ${esc(o.testo)}</span>${o.attributo ? `<span class="tag">${ic('dado')} ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</button>`).join('')}
-      ${e.risposta_libera ? `<label>${e.opzioni.length ? 'Oppure scrivi tu cosa fai' : 'Cosa fai?'}</label>
+      ${e.risposta_libera ? `<label for="libero-${e.id}">${e.opzioni.length ? 'Oppure scrivi tu cosa fai' : 'Cosa fai?'}</label>
         <textarea id="libero-${e.id}" placeholder="Descrivi l'azione del tuo eroe…"></textarea>
         <button class="secondario full" style="margin-top:8px" data-act="rispondi-libero" data-ev="${e.id}">Invia al master</button>` : ''}
     </div>`;
@@ -714,8 +729,8 @@ function cardRisolvi(e) {
     <p><b>${esc(h?.name)} ${scelta ? 'sceglie' : 'scrive'}:</b> ${esc(scelta ? scelta.testo : '')}</p>
     ${e.testo_libero ? `<p class="scenario">«${esc(e.testo_libero)}»</p>` : ''}
     ${htmlDadi(e.tiro)}${htmlVerdetto(e.tiro)}
-    <label>Cosa succede?</label>
-    <textarea data-bind="risolvi.${e.id}.esito" placeholder="Racconta l'esito…">${esc(r.esito)}</textarea>
+    <label for="esito-${e.id}">Cosa succede?</label>
+    <textarea id="esito-${e.id}" data-bind="risolvi.${e.id}.esito" placeholder="Racconta l'esito…">${esc(r.esito)}</textarea>
     ${editorEffetti(`risolvi.${e.id}.effetti`, r.effetti)}
     <button class="full" data-act="risolvi" data-ev="${e.id}">Invia esito a ${esc(h?.name)}</button>
   </div>`;
@@ -739,14 +754,14 @@ function editorEvento() {
   const FASCE = [['fallimento', '1–2 · Fallimento'], ['parziale', '3 · Riuscita con un costo'], ['successo', '4 · Riuscita']];
   return `<div class="box">
     <div class="row spread"><h2 style="margin:0">Nuovo evento</h2><button class="mini secondario" data-act="annulla-editor">Annulla</button></div>
-    <label>Modello di partenza</label>
+    <label for="modello">Modello di partenza</label>
     <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${[...new Set(D.MODELLI.map((m) => m.luogo || 'In viaggio'))].map((l) => `<optgroup label="${esc(l)}">${
       D.MODELLI.map((m, i) => (m.luogo || 'In viaggio') === l ? `<option value="${i}">${esc(m.titolo)}</option>` : '').join('')}</optgroup>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
     <label>A chi lo mandi?</label>
     <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" style="width:auto" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('')}</div>
     <p class="small muted">Se scegli più eroi, ognuno riceve la sua copia e risponde da solo.</p>
-    <label>Luogo</label>
-    <input data-bind="editor.luogo" list="luoghi" value="${esc(E.luogo)}" placeholder="es. Boscombroso">
+    <label for="f-luogo">Luogo</label>
+    <input id="f-luogo" data-bind="editor.luogo" list="luoghi" value="${esc(E.luogo)}" placeholder="es. Boscombroso">
     <datalist id="luoghi">${D.LUOGHI.map((l) => `<option value="${esc(l)}">`).join('')}</datalist>
     <label class="row spread"><span>Scenario</span><button class="mini secondario" data-act="ispirazione">${ic('dado')} Ispirazione</button></label>
     <textarea data-bind="editor.scenario" placeholder="Sei nella foresta e trovi una cassa…" style="min-height:120px">${esc(E.scenario)}</textarea>
@@ -762,9 +777,10 @@ function editorEvento() {
         ${o.tipo === 'tiro' ? `<select data-bind="editor.opzioni.${i}.attributo" class="grow">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<option value="${k}" ${o.attributo === k ? 'selected' : ''}>${a.nome}</option>`).join('')}</select>` : ''}
       </div>
       ${o.tipo === 'fisso' ? `<div class="esito-editor"><textarea data-bind="editor.opzioni.${i}.esito.testo" placeholder="Cosa succede">${esc(o.esito.testo)}</textarea>${editorEffetti(`editor.opzioni.${i}.esito.effetti`, o.esito.effetti)}</div>` : ''}
-      ${o.tipo === 'tiro' ? FASCE.map(([f, l]) => `<div class="esito-editor"><div class="titolo">${l}</div>
-          <textarea data-bind="editor.opzioni.${i}.esiti.${f}.testo" placeholder="Lascia vuoto per decidere tu dopo il tiro" style="min-height:60px">${esc(o.esiti[f].testo)}</textarea>
-          ${editorEffetti(`editor.opzioni.${i}.esiti.${f}.effetti`, o.esiti[f].effetti)}</div>`).join('') : ''}
+      ${o.tipo === 'tiro' ? FASCE.map(([f, l]) => { const x = o.esiti[f], pieno = x.testo.trim() || x.effetti.length;
+        return `<details class="esito-editor" ${pieno ? 'open' : ''}><summary class="titolo">${l} <span class="muted">· ${pieno ? 'scritto' : 'vuoto: decidi tu dopo il tiro'}</span></summary>
+          <textarea data-bind="editor.opzioni.${i}.esiti.${f}.testo" aria-label="Esito: ${l}" placeholder="Lascia vuoto per decidere tu dopo il tiro" style="min-height:60px">${esc(x.testo)}</textarea>
+          ${editorEffetti(`editor.opzioni.${i}.esiti.${f}.effetti`, x.effetti)}</details>`; }).join('') : ''}
       ${o.tipo === 'master' ? '<p class="small muted">Riceverai la scelta e deciderai tu l\'esito.</p>' : ''}
     </div>`).join('')}
     <button class="secondario full" data-act="aggiungi-opzione">+ Aggiungi scelta</button>
@@ -802,7 +818,7 @@ async function inviaEvento() {
   const { error: e2 } = await sb.from('events_segreti').insert(data.map((d) => ({ event_id: d.id, esiti: segrete })));
   if (e2) return errore(e2);
   data.forEach((d) => notifica(d.id, 'nuovo'));
-  S.editor = null;
+  S.editor = null; bozza.salva();
   toast(data.length > 1 ? `Evento inviato a ${data.length} eroi!` : 'Evento inviato!');
   await caricaDatiCampagna();
   render();
@@ -899,8 +915,11 @@ function dialog(html) {
   chiudiDialog();
   const d = document.createElement('div');
   d.className = 'dialog-bg'; d.id = 'dialog';
-  d.innerHTML = `<div class="box pergamena">${html}</div>`;
+  d.innerHTML = `<div class="box pergamena" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
   document.body.appendChild(d);
+  d.firstChild.focus();
+  // tocco sullo sfondo: chiude solo quando c'è già il tasto per chiudere (non durante il tiro)
+  d.addEventListener('click', (ev) => { if (ev.target === d && d.querySelector('[data-act="chiudi-dialog"]')) chiudiDialog(); });
 }
 function chiudiDialog() { document.getElementById('dialog')?.remove(); }
 
@@ -916,10 +935,11 @@ document.addEventListener('input', (ev) => {
   if (!el) return;
   const [o, k] = leggiPath(el.dataset.bind);
   o[k] = el.value;
+  bozza.salva();
 });
 document.addEventListener('change', async (ev) => {
   const el = ev.target;
-  if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; render(); return; }
+  if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; bozza.salva(); render(); return; }
   const a = el.dataset.actChange;
   if (a === 'anteprima-eroe') anteprimaEroe();
   if (a === 'valore-attributo') {
@@ -988,8 +1008,13 @@ const azioni = {
   },
   'tira-dd': () => { document.getElementById('esito-altro').textContent = `DD: ${D.tiraDD()}`; },
   'tira-1d': () => { document.getElementById('esito-altro').textContent = `1D: ${d4()}`; },
-  'nuovo-evento': () => { S.editor = { eroi: [], luogo: '', scenario: '', opzioni: [nuovaOpzione()], risposta_libera: true }; render(); },
-  'annulla-editor': () => { if (confirm('Buttare la bozza?')) { S.editor = null; render(); } },
+  'nuovo-evento': () => {
+    const b = bozza.leggi();
+    S.editor = b?.editor || { eroi: [], luogo: '', scenario: '', opzioni: [nuovaOpzione()], risposta_libera: true };
+    if (b?.editor) toast('Bozza ripresa da dove l\'avevi lasciata');
+    render();
+  },
+  'annulla-editor': () => { if (confirm('Buttare la bozza?')) { S.editor = null; bozza.salva(); render(); } },
   'carica-modello': () => {
     const i = document.getElementById('modello').value;
     if (i === '') return;
@@ -1026,7 +1051,7 @@ const azioni = {
     const { error } = await sb.rpc('risolvi_evento', { p_event: id, p_esito: r.esito.trim(), p_effetti: oggettoEffetti(r.effetti) });
     if (error) { el.disabled = false; return errore(error); }
     notifica(id, 'risolto');
-    delete S.risolvi[id];
+    delete S.risolvi[id]; bozza.salva();
     toast('Esito inviato!');
     await caricaDatiCampagna(); render();
   },
@@ -1132,7 +1157,15 @@ const forms = {
       if (error) throw error;
     }
   },
-  unisciti: (f) => vai('#/eroe/' + encodeURIComponent(f.codice.value.trim().toUpperCase())),
+  // controlla il codice prima di far costruire l'eroe
+  unisciti: async (f) => {
+    const codice = f.codice.value.trim().toUpperCase();
+    const { data: nome, error } = await sb.rpc('controlla_codice', { p_code: codice });
+    if (error) throw error;
+    if (!nome) return toast('Nessuna campagna con questo codice: ricontrollalo col master', true);
+    S.nomeCampagna = nome;
+    vai('#/eroe/' + encodeURIComponent(codice));
+  },
   'crea-campagna': async (f) => {
     const { data, error } = await sb.from('campaigns').insert({ name: f.nome.value.trim(), master_id: S.user.id }).select().single();
     if (error) throw error;
@@ -1150,8 +1183,8 @@ const forms = {
     if (error) throw error;
     await caricaCampagne();
     const c = S.campagne.find((x) => x.join_code === f.codice.value.toUpperCase());
-    toast('Benvenuto a Cerulea!');
-    vai(c ? `#/c/${c.id}/opzioni` : '#/');
+    S.benvenuto = f.nome.value.trim();
+    vai(c ? `#/c/${c.id}/avventure` : '#/');
   },
   'aggiungi-oggetto': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { oggetti: [...h.oggetti, o] }); },
   'aggiungi-segno': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { segni: [...h.segni, o] }); },
