@@ -4,6 +4,9 @@ import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia } from './spr
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
+// Debug: l'account Test vede tutti i minigiochi in versione di prova (locale, senza premi veri né limite giornaliero)
+const DEBUG = true;
+const debug = () => DEBUG && S.user?.email === 'test@always-on-cerulea.app';
 
 const SUPABASE_URL = 'https://haztqbqjxcajbwgvdhvg.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhenRxYnFqeGNhamJ3Z3ZkaHZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NDQ2ODIsImV4cCI6MjExMzAyMDY4Mn0.tj1U9ZC6YKpdSNH3VTQDMbcjxweUARS5M50KCzwDzZY';
@@ -14,7 +17,7 @@ const S = {
   user: null, profile: null,
   campagne: [],          // [{...campaign, ruolo, eroe}]
   c: null,               // campagna aperta
-  eroi: [], profili: {}, eventi: [], segreti: {}, minigiochi: [],
+  eroi: [], profili: {}, eventi: [], segreti: {}, minigiochi: [], prove: {},
   tab: null,
   editor: null,          // bozza nuovo evento (master)
   risolvi: {},           // bozze di risoluzione per evento
@@ -422,6 +425,7 @@ function tabAvventure(eroe) {
   return `
   ${bannerNotifiche()}
   ${boxMinigioco(eroe)}
+  ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
   ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
 }
@@ -432,23 +436,23 @@ const MINIGIOCHI = {
   cespugli: { nome: 'Cespugli', disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
   rocce: { nome: 'Rocce', disegno: roccia, invito: 'Spacca una roccia: a volte dentro c\'è qualcosa che luccica.' },
 };
-function boxMinigioco(eroe) {
-  const t = D.TERRENI[D.terrenoDi(S.c.posizione)];
-  const miei = S.minigiochi.filter((m) => m.hero_id === eroe.id);
-  const fatto = miei.find((m) => m.giorno === giornoRoma());
-  const gioco = fatto?.gioco || t?.gioco || 'cespugli', g = MINIGIOCHI[gioco];
+function boxMinigioco(eroe, prova = null) {
+  const t = prova ? null : D.TERRENI[D.terrenoDi(S.c.posizione)];
+  const miei = prova ? [] : S.minigiochi.filter((m) => m.hero_id === eroe.id);
+  const fatto = prova ? S.prove[prova] : miei.find((m) => m.giorno === giornoRoma());
+  const gioco = prova || fatto?.gioco || t?.gioco || 'cespugli', g = MINIGIOCHI[gioco];
   const serie = fatto ? fatto.serie : miei.find((m) => m.giorno === giornoRoma(1))?.serie || 0;
   const vuoto = (p) => !Object.keys(p).length;
   const caselle = Array.from({ length: 6 }, (_, i) => {
-    if (!fatto) return `<button class="mini-casella" data-act="minigioco" data-gioco="${gioco}" data-i="${i}" aria-label="${g.nome} ${i + 1}">${g.disegno()}</button>`;
+    if (!fatto) return `<button class="mini-casella" data-act="${prova ? 'minigioco-prova' : 'minigioco'}" data-gioco="${gioco}" data-i="${i}" aria-label="${g.nome} ${i + 1}">${g.disegno()}</button>`;
     if (i !== fatto.casella) return `<div class="mini-casella spento">${g.disegno()}</div>`;
     return `<div class="mini-casella scelto ${S.rivela === fatto.id ? 'rivela' : ''}">${vuoto(fatto.premio) ? '<span class="small">Niente…</span>' : chipsEffetti(fatto.premio)}</div>`;
   }).join('');
   return `<div class="box pergamena minigioco">
-    <div class="row spread"><div class="evento-luogo">${g.nome} del giorno${t ? ` · ${t.nome}` : ''}</div><span class="small">🔥 ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
-    <p class="small">${fatto ? 'Per oggi hai già tentato la sorte: torna domani!' : g.invito}</p>
+    <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">🔥 ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
+    <p class="small">${prova ? (fatto ? 'Prova finita: nessun premio reale.' : `Prova: nessun premio reale. ${g.invito}`) : fatto ? 'Per oggi hai già tentato la sorte: torna domani!' : g.invito}</p>
     <div class="mini-griglia">${caselle}</div>
-    <p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>
+    ${prova && fatto ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>`}
   </div>`;
 }
 
@@ -960,6 +964,18 @@ const azioni = {
     if (error) return errore(error);
     S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
   },
+  // Debug: stesse probabilità di gioca_minigioco, ma tutto in locale
+  'minigioco-prova': async (el) => {
+    el.closest('.mini-griglia').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    el.classList.add('scuoti');
+    await sleep(700);
+    const r = Math.random();
+    const premio = r < 0.4 ? {} : r < 0.8 ? { gemme: 1 } : r < 0.95 ? { gemme: 2 } : r < 0.99 ? { spuntini: 1 } : { chiavi: 1 };
+    S.prove[el.dataset.gioco] = { id: `prova-${el.dataset.gioco}`, casella: +el.dataset.i, premio, serie: 0 };
+    S.rivela = `prova-${el.dataset.gioco}`;
+    render();
+  },
+  'minigioco-prova-reset': (el) => { delete S.prove[el.dataset.gioco]; render(); },
   minigioco: async (el) => {
     const h = mioEroe();
     el.closest('.mini-griglia').querySelectorAll('button').forEach((b) => { b.disabled = true; });
