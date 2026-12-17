@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -480,7 +480,8 @@ function boxMinigioco(eroe, prova = null) {
       return `<div class="mini-casella scelto ${S.rivela === p.id ? 'rivela' : ''}" ${dove}>${premio()}</div>`;
     }).join('')}</div>`;
   } else if (g.tipo === 'pesca') {
-    corpo = `<div class="lago scena scena-pesca ${finita ? 'fermo' : ''}">${galleggiante()}</div>${finita
+    const { x, y } = LAGO_GALLEGGIANTE;
+    corpo = `<div class="lago ${finita ? 'fermo' : ''}" style="--gx:${x / 96 * 100}%;--gy:${y / 56 * 100}%">${lago()}<i class="ombra"></i><i class="cerchio"></i><i class="cerchio due"></i><i class="spruzzo"></i>${galleggiante()}</div>${finita
       ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
       : `<button class="full" data-act="pesca-lancia">${ic('amo')} Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
   } else if (g.tipo === 'rischio') {

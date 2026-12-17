@@ -239,10 +239,6 @@ button.casella[class*="t-"]:hover { filter: brightness(1.15); }
 @keyframes fluttua { from { transform: translate(-6px, 4px) } to { transform: translate(6px, -6px) } }
 .mini-esito { text-align: center; margin: 10px 0; }
 .mini-esito.rivela { animation: compare .4s cubic-bezier(.2, 1.5, .4, 1); }
-.lago { height: 90px; margin: 10px 0; display: grid; place-items: center; background: linear-gradient(#5aa0dc, #2f6eb0); border: 2px solid var(--contorno); overflow: hidden; }
-.lago .galleggiante { opacity: 0; }
-.lago.lanciato .galleggiante, .lago.fermo .galleggiante { opacity: 1; animation: ondeggia 1s ease-in-out infinite alternate; }
-.lago.abbocca .galleggiante { animation: none; transform: translateY(26px); transition: transform .08s; }
 @keyframes ondeggia { from { transform: translateY(-2px) } to { transform: translateY(3px) } }
 .buche { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; }
 .buca { aspect-ratio: 1; display: grid; place-items: center; font-size: 18px; background: #c9a868; border: 2px solid #7a5a2a; box-shadow: inset 0 4px 0 rgba(0,0,0,.25); }
@@ -302,9 +298,6 @@ svg.ic { height: 1em; width: auto; vertical-align: -0.12em; }
 .scena .mini-casella.scelto { z-index: 2; scale: 1; left: clamp(70px, var(--x), calc(100% - 70px)); top: clamp(40px, var(--y), calc(100% - 40px)); min-width: 120px; padding: 4px 6px; background: var(--oro); border: 2px solid var(--contorno); box-shadow: 3px 3px 0 var(--contorno); }
 .scena-luci button.mini-casella svg { animation: fluttua 1.6s ease-in-out calc(var(--i) * -.5s) infinite alternate; }
 /* scene degli altri minigiochi */
-.scena-pesca { height: 170px; background: linear-gradient(#9ad0f4 0 22%, #3f8a3a 22% 28%, #3a7ec8 28% 100%); --suolo: 28%; }
-.scena-pesca::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='1' y='3' width='2' height='1' fill='%23a8d4ff'/><rect x='3' y='2' width='2' height='1' fill='%23a8d4ff'/><rect x='5' y='6' width='2' height='1' fill='%237ab0e0'/></svg>") 0 0 / 28px; }
-.scena-pesca .galleggiante { position: relative; z-index: 1; }
 .scena-scava { background: linear-gradient(#f4d8a0 0 26%, #d8a858 26% 30%, #e6c36a 30% 100%); --suolo: 30%; }
 .scena-scava::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='0' y='2' width='4' height='1' fill='%23c09040'/><rect x='4' y='6' width='3' height='1' fill='%23c09040'/></svg>") 0 0 / 28px; }
 .scena-ghiaccio { background: linear-gradient(#dce8f4 0 20%, #b8c8dc 20% 28%, #cfe2f2 28% 100%); --suolo: 28%; }
@@ -326,3 +319,24 @@ svg.ic { height: 1em; width: auto; vertical-align: -0.12em; }
 .scena-bivacco .falo { left: 54%; bottom: 20%; font-size: 44px; line-height: 0; animation: crepita .5s steps(2) infinite; }
 .scena-bivacco .falo::after { content: ''; position: absolute; left: -30px; bottom: -14px; width: 110px; height: 40px; background: radial-gradient(closest-side, rgba(255,160,60,.45), transparent); }
 @keyframes crepita { 50% { scale: 1.08 .94; } }
+/* lago: scena SVG 96x56 + galleggiante, cerchi, ombra del pesce e spruzzo sopra, posizionati su --gx/--gy */
+.lago { position: relative; margin: 10px 0; border: 2px solid var(--contorno); overflow: hidden; line-height: 0; }
+.lago-scena { display: block; width: 100%; height: auto; }
+.lago > i, .lago .galleggiante { position: absolute; left: var(--gx); top: var(--gy); translate: -50% -50%; pointer-events: none; }
+.lago .galleggiante { width: 7%; height: auto; opacity: 0; translate: -50% -70%; }
+.lago .lenza, .lago > i { opacity: 0; }
+.lago.lanciato .galleggiante, .lago.fermo .galleggiante, .lago.lanciato .lenza, .lago.fermo .lenza { opacity: 1; }
+.lago.lanciato .galleggiante, .lago.fermo .galleggiante { animation: ondeggia 1s steps(2) infinite alternate; }
+.lago.lanciato .galleggiante { animation: tuffo .35s steps(4), ondeggia 1s steps(2) .35s infinite alternate; }
+@keyframes tuffo { from { translate: -50% -260%; } }
+.lago .cerchio { width: 16%; aspect-ratio: 3 / 1; border: 2px solid rgba(220,240,255,.8); border-radius: 50%; }
+.lago.lanciato .cerchio, .lago.fermo .cerchio { animation: cerchio 2s steps(6) infinite; }
+.lago .cerchio.due { animation-delay: 1s !important; }
+@keyframes cerchio { from { opacity: .9; scale: .3; } to { opacity: 0; scale: 1.6; } }
+.lago .ombra { width: 12%; aspect-ratio: 3 / 1; background: rgba(16,40,80,.55); border-radius: 50%; top: calc(var(--gy) + 12%); }
+.lago.lanciato .ombra { opacity: 1; animation: nuota 4s steps(16) infinite alternate; }
+@keyframes nuota { from { translate: -260% 40%; } to { translate: 60% -10%; } }
+.lago.abbocca .galleggiante { animation: none; translate: -50% 10%; clip-path: inset(0 0 55% 0); }
+.lago.abbocca .ombra { animation: none; translate: -50% -50%; }
+.lago.abbocca .spruzzo { opacity: 1; width: 4px; height: 4px; background: #fff; box-shadow: -10px -8px #fff, 10px -10px #fff, -16px -2px #dceeff, 16px -4px #dceeff, 0 -14px #fff, -6px -16px #dceeff, 6px -18px #fff; animation: spruzza .35s steps(3) infinite alternate; }
+@keyframes spruzza { to { translate: -50% -90%; } }

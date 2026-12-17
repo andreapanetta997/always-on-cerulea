@@ -94,6 +94,34 @@ const GALLEGGIANTE = [
 ];
 export const luce = () => pixelArt(LUCE, { a: '#3a8a8a', B: '#7af0e0', W: '#f0fff8' }, 6, 'pix');
 export const galleggiante = () => pixelArt(GALLEGGIANTE, { K, R: '#e84048', W: '#f4ead2' }, 5, 'pix galleggiante');
+// ---------- Scena del lago (96x56 pixel): cielo, colline, acqua a fasce, ninfee, canne, pontile e canna da pesca ----------
+const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+// diagonale di pixel da (x0,y0) a (x1,y1)
+const linea = (x0, y0, x1, y1, c) => {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  return Array.from({ length: n + 1 }, (_, i) => R(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1, c)).join('');
+};
+export const LAGO_GALLEGGIANTE = { x: 62, y: 36 }; // dove cade la lenza, in pixel della scena
+export function lago() {
+  const { x, y } = LAGO_GALLEGGIANTE;
+  const cielo = R(0, 0, 96, 6, '#7ab8ec') + R(0, 6, 96, 5, '#9ad0f4') + R(0, 11, 96, 5, '#c4e4f8');
+  const sole = R(81, 2, 4, 6, '#fff0b0') + R(80, 3, 6, 4, '#fff0b0') + R(82, 3, 2, 2, '#ffffff');
+  const nuvole = R(10, 5, 11, 2, '#fff') + R(13, 4, 5, 1, '#fff') + R(48, 8, 13, 2, '#fff') + R(51, 7, 6, 1, '#fff') + R(48, 10, 13, 1, '#d8ecf8');
+  const colline = R(0, 13, 34, 4, '#6aa87a') + R(8, 12, 18, 1, '#6aa87a') + R(52, 13, 44, 4, '#6aa87a') + R(62, 12, 22, 1, '#6aa87a');
+  const alberi = R(0, 16, 96, 2, '#2f6a3a') + [3, 9, 14, 22, 29, 37, 44, 53, 58, 66, 73, 79, 86, 92].map((t, i) => R(t, 14 + (i % 2), 3, 2, '#2f6a3a') + R(t + 1, 13 + (i % 2), 1, 1, '#2f6a3a')).join('');
+  const riva = R(0, 18, 96, 1, '#d8c088');
+  const acqua = R(0, 19, 96, 7, '#6ab4ec') + R(0, 26, 96, 10, '#4a98da') + R(0, 36, 96, 20, '#3478bc');
+  const riflessi = [[30, 21, '#b8dcff'], [70, 23, '#b8dcff'], [8, 29, '#8cc6f4'], [44, 31, '#8cc6f4'], [80, 33, '#8cc6f4'], [34, 41, '#5a9ad4'], [72, 52, '#5a9ad4'], [50, 50, '#5a9ad4']]
+    .map(([a, b, c]) => R(a, b, 4, 1, c) + R(a + 5, b, 2, 1, c)).join('');
+  const ninfee = R(72, 45, 6, 2, '#4fae4a') + R(74, 45, 1, 1, '#3478bc') + R(73, 44, 3, 1, '#6ac860') + R(81, 49, 4, 2, '#4fae4a') + R(76, 44, 1, 1, '#f4a0c0');
+  const canne = [86, 88, 90, 92, 94].map((c, i) => R(c, 34 + (i % 3) * 3, 1, 22, '#3a6a2a') + R(c, 32 + (i % 3) * 3, 1, 3, '#7a4a22')).join('') + R(84, 52, 12, 4, '#2a5a22');
+  const pontile = R(0, 43, 28, 1, '#d8a060') + R(0, 44, 28, 4, '#a0703a') + [5, 11, 17, 23].map((t) => R(t, 44, 1, 4, '#6a4420')).join('')
+    + R(0, 48, 28, 1, '#4a2e14') + R(3, 49, 2, 7, '#5a3a1a') + R(21, 49, 2, 7, '#5a3a1a') + R(3, 49, 2, 1, '#2a1a0a');
+  const secchio = R(7, 39, 5, 4, '#8a90b8') + R(7, 39, 5, 1, '#c8cce0') + R(8, 38, 3, 1, '#5a5f80');
+  const canna = linea(19, 43, 40, 20, '#7a4a22') + R(18, 41, 3, 2, '#4a2e14');
+  const lenza = `<g class="lenza">${linea(40, 20, x, y - 3, '#eef2ff')}</g>`;
+  return `<svg class="lago-scena" viewBox="0 0 96 56" shape-rendering="crispEdges" aria-hidden="true">${cielo + sole + nuvole + colline + alberi + riva + acqua + riflessi + ninfee + canne + pontile + secchio + canna + lenza}</svg>`;
+}
 // ---------- Icone piccole (stanno nel testo, alte 1em) al posto delle emoji ----------
 const ICONE = {
   gemma: [['..KKK..', '.KWGGK.', 'KWGGGgK', 'KGGGggK', '.KGggK.', '..KgK..', '...K...'], { G: '#4fd1ff', g: '#2a8ac0', W: '#d8f6ff' }],
