@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -14,7 +14,7 @@ const S = {
   user: null, profile: null,
   campagne: [],          // [{...campaign, ruolo, eroe}]
   c: null,               // campagna aperta
-  eroi: [], profili: {}, eventi: [], segreti: {},
+  eroi: [], profili: {}, eventi: [], segreti: {}, minigiochi: [],
   tab: null,
   editor: null,          // bozza nuovo evento (master)
   risolvi: {},           // bozze di risoluzione per evento
@@ -124,6 +124,7 @@ async function apriCampagna(id) {
   if (S.canale) sb.removeChannel(S.canale);
   S.canale = sb.channel('c-' + id)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'minigiochi', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'heroes', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
@@ -136,11 +137,12 @@ function chiudiCampagna() {
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
+    sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
   ]);
-  S.eroi = eroi || []; S.eventi = eventi || [];
+  S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || [];
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -419,8 +421,35 @@ function tabAvventure(eroe) {
   const altri = miei.filter((e) => e.stato !== 'in_attesa');
   return `
   ${bannerNotifiche()}
+  ${boxMinigioco(eroe)}
   ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
+}
+
+// ---- Minigioco del giorno: cespugli o rocce secondo il terreno della casella del gruppo ----
+const giornoRoma = (giorniFa = 0) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(Date.now() - giorniFa * 864e5);
+const MINIGIOCHI = {
+  cespugli: { nome: 'Cespugli', disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
+  rocce: { nome: 'Rocce', disegno: roccia, invito: 'Spacca una roccia: a volte dentro c\'è qualcosa che luccica.' },
+};
+function boxMinigioco(eroe) {
+  const t = D.TERRENI[D.terrenoDi(S.c.posizione)];
+  const miei = S.minigiochi.filter((m) => m.hero_id === eroe.id);
+  const fatto = miei.find((m) => m.giorno === giornoRoma());
+  const gioco = fatto?.gioco || t?.gioco || 'cespugli', g = MINIGIOCHI[gioco];
+  const serie = fatto ? fatto.serie : miei.find((m) => m.giorno === giornoRoma(1))?.serie || 0;
+  const vuoto = (p) => !Object.keys(p).length;
+  const caselle = Array.from({ length: 6 }, (_, i) => {
+    if (!fatto) return `<button class="mini-casella" data-act="minigioco" data-gioco="${gioco}" data-i="${i}" aria-label="${g.nome} ${i + 1}">${g.disegno()}</button>`;
+    if (i !== fatto.casella) return `<div class="mini-casella spento">${g.disegno()}</div>`;
+    return `<div class="mini-casella scelto ${S.rivela === fatto.id ? 'rivela' : ''}">${vuoto(fatto.premio) ? '<span class="small">Niente…</span>' : chipsEffetti(fatto.premio)}</div>`;
+  }).join('');
+  return `<div class="box pergamena minigioco">
+    <div class="row spread"><div class="evento-luogo">${g.nome} del giorno${t ? ` · ${t.nome}` : ''}</div><span class="small">🔥 ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
+    <p class="small">${fatto ? 'Per oggi hai già tentato la sorte: torna domani!' : g.invito}</p>
+    <div class="mini-griglia">${caselle}</div>
+    <p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>
+  </div>`;
 }
 
 function cardEventoGiocatore(e) {
@@ -525,16 +554,17 @@ async function aggiornaEroe(id, patch) {
 // ---- Mappa: griglia A-H × 1-8 come la mappa del mondo di superficie del manuale ----
 function tabMappa() {
   const m = isMaster(), pos = S.c.posizione;
-  const caselle = [...'ABCDEFGH'].map((r) => `<div class="int">${r}</div>${[1, 2, 3, 4, 5, 6, 7, 8].map((c) => {
-    const id = r + c, qui = id === pos, dentro = qui ? segnaposto() : '';
-    const aria = `Casella ${id}${qui ? ', il gruppo è qui' : ''}`;
-    return m ? `<button class="casella ${qui ? 'qui' : ''}" data-act="posizione" data-pos="${id}" aria-label="${aria}">${dentro}</button>`
-      : `<div class="casella ${qui ? 'qui' : ''}" role="img" aria-label="${aria}">${dentro}</div>`;
+  const colonne = Array.from({ length: 16 }, (_, i) => i + 1);
+  const caselle = [...'ABCDEFGH'].map((r) => `<div class="int">${r}</div>${colonne.map((c) => {
+    const id = r + c, qui = id === pos, dentro = qui ? segnaposto() : '', t = D.terrenoDi(id);
+    const aria = `Casella ${id}, ${D.TERRENI[t].nome}${qui ? ', il gruppo è qui' : ''}`;
+    return m ? `<button class="casella t-${t} ${qui ? 'qui' : ''}" data-act="posizione" data-pos="${id}" aria-label="${aria}" title="${id} · ${D.TERRENI[t].nome}">${dentro}</button>`
+      : `<div class="casella t-${t} ${qui ? 'qui' : ''}" role="img" aria-label="${aria}">${dentro}</div>`;
   }).join('')}`).join('');
   return `<div class="box pergamena">
     <h2 style="margin-top:0">Mappa del mondo di superficie</h2>
-    <p>${pos ? `Il gruppo si trova in <b>${pos}</b>.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
-    <div class="mappa"><div></div>${[1, 2, 3, 4, 5, 6, 7, 8].map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
+    <p>${pos ? `Il gruppo si trova in <b>${pos}</b> · ${D.TERRENI[D.terrenoDi(pos)].nome}.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
+    <div class="mappa"><div></div>${colonne.map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
     ${m ? `<p class="small muted">Tocca una casella per spostare il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
   </div>`;
@@ -717,6 +747,7 @@ function tabDiario() {
   const risolti = S.eventi.filter((e) => e.stato === 'risolto');
   const nuovi = dal ? risolti.filter((e) => e.resolved_at > dal) : risolti;
   const vecchi = dal ? risolti.filter((e) => e.resolved_at <= dal) : [];
+  const giocate = S.minigiochi.filter((g) => !dal || g.created_at > dal);
   const riga = (e) => {
     const h = eroeDi(e.hero_id);
     const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
@@ -729,7 +760,9 @@ function tabDiario() {
     <button class="full secondario" data-act="segna-sessione">Inizia nuova sessione da adesso</button></div>
     <h2>${dal ? 'Dall\'ultima sessione' : 'Tutto il diario'} (${nuovi.length})</h2>
     ${nuovi.map(riga).join('') || '<div class="box vuoto-stato">Niente di nuovo.</div>'}
-    ${vecchi.length ? `<details><summary>Sessioni precedenti (${vecchi.length})</summary>${vecchi.map(riga).join('')}</details>` : ''}`;
+    ${vecchi.length ? `<details><summary>Sessioni precedenti (${vecchi.length})</summary>${vecchi.map(riga).join('')}</details>` : ''}
+    ${giocate.length ? `<h2>Minigiochi${dal ? ' dall\'ultima sessione' : ''} (${giocate.length})</h2><div class="box">${giocate.map((g) =>
+      `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}`;
 }
 
 // ---- Opzioni ----
@@ -926,6 +959,18 @@ const azioni = {
     const { error } = await sb.from('campaigns').update({ ultima_sessione: ora }).eq('id', S.c.id);
     if (error) return errore(error);
     S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
+  },
+  minigioco: async (el) => {
+    const h = mioEroe();
+    el.closest('.mini-griglia').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    el.classList.add('scuoti');
+    const [{ data, error }] = await Promise.all([
+      sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: el.dataset.gioco, p_casella: +el.dataset.i }), sleep(700)]);
+    if (error) { errore(error); return render(); }
+    await caricaDatiCampagna();
+    S.rivela = S.minigiochi.find((m) => m.hero_id === h.id && m.giorno === giornoRoma())?.id;
+    render();
+    if (data.bonus) toast(`🔥 ${data.serie} giorni di fila: +3 gemme bonus!`);
   },
   posizione: async (el) => {
     const pos = el.dataset.pos || null;

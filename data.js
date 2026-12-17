@@ -424,3 +424,28 @@ export const MODELLI = [
   },
 ];
 
+
+// Terreno di ogni casella della mappa del manuale (8 righe A–H × 16 colonne), un carattere per casella
+export const ZONE = {
+  A: 'MMMMMMGGWWRRNNNN',
+  B: 'MMMMMGGGGFFRRRNN',
+  C: 'MMMMGGGGGWFFGRRR',
+  D: 'MMVGGGCGGWWWGGGG',
+  E: 'MRRGGGCGGWWWGGFF',
+  F: 'DDRGGGGGGGWGFFFF',
+  G: 'DDDDPPPPRGGGFFFF',
+  H: 'DDDDDPPPDGGFFFFF',
+};
+export const TERRENI = {
+  M: { nome: 'Montagna', gioco: 'rocce' },
+  R: { nome: 'Colline rocciose', gioco: 'rocce' },
+  N: { nome: 'Picchi innevati', gioco: 'rocce' },
+  D: { nome: 'Deserto', gioco: 'rocce' },
+  F: { nome: 'Foresta', gioco: 'cespugli' },
+  G: { nome: 'Prateria', gioco: 'cespugli' },
+  P: { nome: 'Palude', gioco: 'cespugli' },
+  W: { nome: 'Lago', gioco: 'cespugli' },
+  V: { nome: 'Villaggio', gioco: 'cespugli' },
+  C: { nome: 'Città', gioco: 'cespugli' },
+};
+export const terrenoDi = (pos) => (pos ? ZONE[pos[0]]?.[+pos.slice(1) - 1] : null);

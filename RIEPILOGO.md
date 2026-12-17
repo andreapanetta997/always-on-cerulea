@@ -136,44 +136,37 @@ Poi apri http://localhost:5173. Attenzione: l'app locale usa lo **stesso databas
 
 ## 4. Stato attuale e cose da fare
 
-### Modifiche locali non ancora pubblicate
-- Cuori ed energie in pixel art (approvati).
-- Sprite degli eroi: bozza disegnata in codice, da sostituire con gli sprite fatti da te.
-- Correzione del controllo dei caratteri dell'username: sul sito attuale il browser lo ignora.
+### Come si pubblica
+Si lavora sul branch `main`: ogni push viene pubblicato da Vercel in circa 30–45 secondi.
+A ogni pubblicazione si aggiorna la versione della cache in `sw.js` (ora `always-on-cerulea-v18`), così i telefoni scaricano i file nuovi.
 
-### Sprite degli eroi: come prepararli
-Nella creazione dell'eroe si scelgono **Tipo** (1–2), **Acconciatura** (1–3), **Corporatura** (1–3) e **Colore** (1–8, una tavolozza diversa per stirpe).
-L'aspetto è salvato nella colonna `aspetto` dell'eroe. Capelli e Abiti del manuale non si scelgono più.
+### Sprite degli eroi
+Un'immagine per personaggio, 6 per stirpe: `sprite/<stirpe>/<tipo>-<corporatura>.png`.
+- Tipo 1 = maschi, Tipo 2 = femmine.
+- Corporatura 1–3 = esile, normale, robusto.
 
-**File**, uno strato sopra l'altro, nella cartella `sprite/<stirpe>/` (`elfo`, `aviano`, `geone`, `acquariano`, `piantide`):
+Sono ritagliati dal foglio dei 30 personaggi, con lo sfondo reso trasparente.
+Per cambiarne uno basta sostituire il PNG con lo stesso nome, a 189×278 pixel.
+Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, per compatibilità.
 
-| File | Cosa contiene | Quanti |
-|---|---|---|
-| `corpo-<tipo>-<corporatura>.png` | il personaggio intero **senza capelli** (testa "calva" sotto la chioma) | 2 × 3 = 6 |
-| `capelli-<tipo>-<acconciatura>.png` | **solo** la chioma, sfondo trasparente | 2 × 3 = 6 |
+### Mappa e minigiochi del giorno
+- **Mappa:** 8 righe (A–H) × 16 colonne, come nel manuale. Il terreno di ogni casella è in `data.js` (`ZONE`, `TERRENI`) e si vede a colori sulla griglia.
+- **Minigioco:** dipende dal terreno della casella del gruppo.
+  - **Cespugli:** foresta, prateria, palude, lago, villaggio, città.
+  - **Rocce:** montagna, colline rocciose, neve, deserto.
+  - Senza segnaposto si gioca ai cespugli.
+- **Regole:** un tentativo al giorno per eroe (ora italiana), deciso dal server con la funzione `gioca_minigioco`. I premi sono:
 
-Esempio: un Elfo di Tipo 2, Acconciatura 3, Corporatura 1 usa `sprite/elfo/corpo-2-1.png` con sopra `sprite/elfo/capelli-2-3.png`.
-
-**Regole:**
-- Tutti i PNG della stessa stirpe hanno **le stesse dimensioni**, e i capelli sono allineati alla testa del corpo. I segnaposto sono 36×51; puoi usare un'altra misura, purché uguale per tutti i file della stirpe.
-- Sfondo trasparente, nessuna sfumatura o antialiasing: pixel pieni.
-- **Zona Colore:** le parti che devono cambiare col Colore scelto vanno disegnate esattamente con questi 4 magenta, e l'app li sostituisce con la tonalità scelta:
-
-  | Ruolo | Colore |
+  | Esito | Probabilità |
   |---|---|
-  | luce | `#ff80ff` |
-  | base | `#ff00ff` |
-  | ombra | `#b000b0` |
-  | ombra scura | `#700070` |
+  | niente | 40% |
+  | 1 gemma | 40% |
+  | 2 gemme | 15% |
+  | uno spuntino | 4% |
+  | una chiave | 1% |
 
-  Tutto il resto resta com'è. Nei segnaposto la zona Colore è la chioma per Elfo, Aviano e Piantide, il masso per il Geone e la pelle per l'Acquariano.
-- Gli 8 colori di ogni stirpe sono in `data.js` (`COLORI_STIRPE`) e si possono cambiare liberamente.
-
-Per caricarli basta sostituire i file in `sprite/` con lo stesso nome. Gli attuali sono segnaposto generati in automatico dai miei disegni: servono a vedere la struttura, non come stile finale.
-
-### Prima della prossima pubblicazione
-- Aggiornare la versione della cache in `sw.js` (ora `always-on-cerulea-v5`), così i telefoni scaricano i file nuovi.
-- Controllare la scheda e la creazione dell'eroe su un telefono vero.
+  Ogni 7 giorni di fila si aggiungono +3 gemme.
+- **Dove si vede:** le giocate sono nella tabella `minigiochi`. Il master le trova nel Diario, sotto "Minigiochi".
 
 ### Dati reali da non toccare
 Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo).

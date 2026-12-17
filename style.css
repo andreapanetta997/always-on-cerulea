@@ -209,3 +209,22 @@ button.casella:hover { background: #f4e8cc; }
 .casella.qui { background: #f0c040; border-color: #1a1426; }
 .scelta-num { display: flex; gap: 8px; margin-left: auto; }
 .scelta-num .tasto-stirpe { width: 48px; padding: 12px 0; font-size: 12px; }
+/* Minigioco del giorno */
+.mini-griglia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.mini-casella { min-height: 74px; display: grid; place-items: center; padding: 4px; background: #e8dcc0; border: 2px solid #c9b994; box-shadow: none; }
+button.mini-casella:hover { background: #f4e8cc; }
+.mini-casella.spento { opacity: .35; }
+.mini-casella.scelto { background: #f0c040; border-color: #1a1426; }
+.mini-casella.rivela { animation: compare .4s cubic-bezier(.2, 1.5, .4, 1); }
+.mini-casella.scuoti svg { animation: scuoti .12s linear infinite alternate; }
+@keyframes scuoti { from { transform: rotate(-8deg) } to { transform: rotate(8deg) translateY(-2px) } }
+/* Colori del terreno sulla mappa (16 colonne) */
+.mappa { grid-template-columns: 14px repeat(16, minmax(0, 1fr)); gap: 2px; }
+.mappa > * { min-width: 0; }
+.mappa .casella { border-width: 1px; border-color: rgba(26,20,38,.25); }
+.mappa .casella svg { width: 85%; height: auto; }
+.casella.qui { outline: 3px solid #f0c040; outline-offset: -1px; z-index: 1; }
+.t-M { background: #b85a48; } .t-R { background: #c98a4a; } .t-N { background: #e4ecf4; } .t-D { background: #e6c36a; }
+.t-F { background: #3f8a3a; } .t-G { background: #9ccc5a; } .t-P { background: #7a6a3a; } .t-W { background: #3a7ec8; }
+.t-V { background: #d8a868; } .t-C { background: #9a92b0; }
+button.casella[class*="t-"]:hover { filter: brightness(1.15); }
