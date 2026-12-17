@@ -138,7 +138,7 @@ Poi apri http://localhost:5173. Attenzione: l'app locale usa lo **stesso databas
 
 ### Come si pubblica
 Si lavora sul branch `main`: ogni push viene pubblicato da Vercel in circa 30–45 secondi.
-A ogni pubblicazione si aggiorna la versione della cache in `sw.js` (ora `always-on-cerulea-v18`), così i telefoni scaricano i file nuovi.
+A ogni pubblicazione si aggiorna la versione della cache in `sw.js` (ora `always-on-cerulea-v20`), così i telefoni scaricano i file nuovi.
 
 ### Sprite degli eroi
 Un'immagine per personaggio, 6 per stirpe: `sprite/<stirpe>/<tipo>-<corporatura>.png`.
@@ -150,23 +150,25 @@ Per cambiarne uno basta sostituire il PNG con lo stesso nome, a 189×278 pixel.
 Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, per compatibilità.
 
 ### Mappa e minigiochi del giorno
-- **Mappa:** 8 righe (A–H) × 16 colonne, come nel manuale. Il terreno di ogni casella è in `data.js` (`ZONE`, `TERRENI`) e si vede a colori sulla griglia.
-- **Minigioco:** dipende dal terreno della casella del gruppo.
-  - **Cespugli:** foresta, prateria, palude, lago, villaggio, città.
-  - **Rocce:** montagna, colline rocciose, neve, deserto.
-  - Senza segnaposto si gioca ai cespugli.
-- **Regole:** un tentativo al giorno per eroe (ora italiana), deciso dal server con la funzione `gioca_minigioco`. I premi sono:
+- **Mappa:** 8 righe (A–H) × 16 colonne, come nel manuale. Il terreno di ogni casella è in `data.js` (`ZONE`) e si vede a colori sulla griglia.
+- **Quale gioco:** lo decide il terreno della casella del gruppo (`TERRENI`):
 
-  | Esito | Probabilità |
-  |---|---|
-  | niente | 40% |
-  | 1 gemma | 40% |
-  | 2 gemme | 15% |
-  | uno spuntino | 4% |
-  | una chiave | 1% |
+  | Terreno | Gioco | Come funziona |
+  |---|---|---|
+  | Foresta, prateria | Cespugli | scegli 1 tra 6 |
+  | Montagna, colline rocciose | Rocce | scegli 1 tra 6 |
+  | Palude | Luci fatue | scegli 1 tra 3 |
+  | Lago | Pesca | tocca "Tira!" mentre il galleggiante è sotto (0,7 s) |
+  | Deserto | Sabbie | scava o fermati: +1 gemma a colpo, rischio 15/25/35/50/70% di perdere tutto |
+  | Picchi innevati | Lastrone di ghiaccio | come le sabbie |
+  | Villaggio, città | Dadi con l'oste | 2d4 contro 2d4: vittoria 2 gemme, pareggio 1 |
+  | Nessun segnaposto | Bivacco | legna (gemme), caccia (spuntino o pasto), riposo (+1 energia) |
 
-  Ogni 7 giorni di fila si aggiungono +3 gemme.
+- **Regole:** un tentativo al giorno per eroe, a ora italiana. Gli esiti li calcola il server, con `esito_minigioco` e `gioca_minigioco`. Le scelte a rischio restano aperte finché il giocatore si ferma o perde.
+- **Premi:** cespugli, rocce e luci danno niente 40%, 1 gemma 40%, 2 gemme 15%, spuntino 4%, chiave 1%. Ogni 7 giorni di fila si aggiungono +3 gemme.
 - **Dove si vede:** le giocate sono nella tabella `minigiochi`. Il master le trova nel Diario, sotto "Minigiochi".
+- **Debug:** con `DEBUG = true` in `app.js`, l'account Test vede tutti gli 8 giochi in versione di prova (`prova_minigioco`), senza premi veri né limite giornaliero.
+- **Pesca:** il risultato del tiro lo comunica il telefono, quindi chi conosce il codice potrebbe barare. Vale lo stesso di oggi, perché ogni giocatore può già modificare la propria scheda.
 
 ### Dati reali da non toccare
 Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo).
