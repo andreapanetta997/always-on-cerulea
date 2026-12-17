@@ -351,3 +351,6 @@ body.caricando::before { content: ''; position: fixed; top: 0; left: 0; height: 
 @keyframes carica { from { left: -30%; } to { left: 100%; } }
 details.esito-editor > summary { cursor: pointer; padding: 4px 0; }
 .dialog-bg > .box:focus { outline: none; }
+/* stemma nella schermata di accesso, icone grandi negli stati vuoti */
+.logo .stemma { display: block; margin: 0 auto 14px; }
+.vuoto-stato svg.ic { display: block; margin: 0 auto 10px; font-size: 44px; }

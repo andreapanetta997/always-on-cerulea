@@ -122,6 +122,9 @@ export function lago() {
   const lenza = `<g class="lenza">${linea(40, 20, x, y - 3, '#eef2ff')}</g>`;
   return `<svg class="lago-scena" viewBox="0 0 96 56" shape-rendering="crispEdges" aria-hidden="true">${cielo + sole + nuvole + colline + alberi + riva + acqua + riflessi + ninfee + canne + pontile + secchio + canna + lenza}</svg>`;
 }
+// Stemma dell'app (lo stesso disegno delle icone in /icons)
+const STEMMA = ['.KKKKKKKKKKKKKK.', 'KYYYYYYYYYYYYYYK', 'KYBBBBBBBBBBBBYK', 'KYBLLBBBBBBBBBYK', 'KYBLBBBWWWWWBBYK', 'KYBBBBWWBBBBWBYK', 'KYBBBWWBBBBBBBYK', 'KYBBBWWBBGBBBBYK', 'KYBBBWWBGgGBBBYK', 'KYBBBWWBBGBBBBYK', 'KYBBBBWWBBBBWBYK', '.KYBBBBWWWWWBYK.', '.KYBBBBBBBBBBYK.', '..KYYBBBBBBYYK..', '...KKYYYYYYKK...', '.....KKKKKK.....'];
+export const stemma = (scala = 6) => pixelArt(STEMMA, { K, Y: '#ffcf4a', B: '#247ac4', L: '#5fb4ff', W: '#f4ead2', G: '#4fd1ff', g: '#d8f6ff' }, scala, 'pix stemma');
 // ---------- Icone piccole (stanno nel testo, alte 1em) al posto delle emoji ----------
 const ICONE = {
   gemma: [['..KKK..', '.KWGGK.', 'KWGGGgK', 'KGGGggK', '.KGggK.', '..KgK..', '...K...'], { G: '#4fd1ff', g: '#2a8ac0', W: '#d8f6ff' }],

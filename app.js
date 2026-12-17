@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -216,7 +216,7 @@ function barra(titolo, indietro) {
 function vistaAuth() {
   const reg = S.authMode === 'registrati';
   return `
-  <div class="logo">ALWAYS ON<big>CERULEA</big>l'avventura continua tra una sessione e l'altra</div>
+  <div class="logo">${stemma(6)}ALWAYS ON<big>CERULEA</big>l'avventura continua tra una sessione e l'altra</div>
   <form class="box" data-form="auth">
     <h2 style="margin-top:0">${reg ? 'Nuovo avventuriero' : 'Bentornato, eroe'}</h2>
     ${reg ? `<label for="f-nome">Il tuo nome (quello vero, non dell'eroe)</label><input id="f-nome" name="nome" required maxlength="40" autocomplete="nickname">` : ''}
@@ -246,7 +246,7 @@ function vistaHome() {
   ${bannerInstalla()}
   ${gioco.length ? `<h2>Le tue avventure</h2>${gioco.map(card).join('')}` : ''}
   ${master.length ? `<h2>Campagne che guidi</h2>${master.map(card).join('')}` : ''}
-  ${!S.campagne.length ? `<div class="box vuoto-stato">Non sei ancora in nessuna campagna.<br>Unisciti con il codice del master, oppure creane una.</div>` : ''}
+  ${!S.campagne.length ? `<div class="box vuoto-stato">${ic('mappa')}Non sei ancora in nessuna campagna.<br>Unisciti con il codice del master, oppure creane una.</div>` : ''}
   <h2>Unisciti a una campagna</h2>
   <form class="box row" data-form="unisciti">
     <input name="codice" placeholder="Codice (es. A1B2C3)" maxlength="6" class="grow" style="text-transform:uppercase" required>
@@ -335,7 +335,7 @@ function vistaCampagna() {
   else if (m) {
     corpo = S.tab === 'eroi' ? tabEroiMaster() : S.tab === 'diario' ? tabDiario() : S.tab === 'opzioni' ? tabOpzioni() : tabEventiMaster();
   } else {
-    if (!mio) corpo = `<div class="box vuoto-stato">Non hai un eroe in questa campagna.</div>`;
+    if (!mio) corpo = `<div class="box vuoto-stato">${ic('elmo')}Non hai un eroe in questa campagna.</div>`;
     else corpo = S.tab === 'scheda' ? schedaEroe(mio, true) : S.tab === 'dadi' ? tabDadi(mio) : S.tab === 'opzioni' ? tabOpzioni() : tabAvventure(mio);
   }
   return `
@@ -460,7 +460,7 @@ function tabAvventure(eroe) {
   ${bannerNotifiche()}
   ${boxMinigioco(eroe)}
   ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
-  ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
+  ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">${ic('pergamena')}Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
 }
 
@@ -696,7 +696,7 @@ function tabEventiMaster() {
   ${risp.length ? `<h2>Da risolvere (${risp.length})</h2>${risp.map(cardRisolvi).join('')}` : ''}
   ${att.length ? `<h2>In attesa di risposta (${att.length})</h2>${att.map((e) => cardEventoMaster(e)).join('')}` : ''}
   ${ris.length ? `<h2>Conclusi di recente</h2>${ris.map((e) => cardEventoMaster(e)).join('')}` : ''}
-  ${!S.eventi.length && S.eroi.length ? `<div class="box vuoto-stato">Nessun evento ancora. Manda la prima avventura!</div>` : ''}`;
+  ${!S.eventi.length && S.eroi.length ? `<div class="box vuoto-stato">${ic('pergamena')}Nessun evento ancora. Manda la prima avventura!</div>` : ''}`;
 }
 
 function cardEventoMaster(e) {
@@ -826,7 +826,7 @@ async function inviaEvento() {
 
 // ---- Master: eroi (modalità sessione) ----
 function tabEroiMaster() {
-  if (!S.eroi.length) return `<div class="box vuoto-stato">Nessun eroe. Il codice della campagna è <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b></div>`;
+  if (!S.eroi.length) return `<div class="box vuoto-stato">${ic('elmo')}Nessun eroe. Il codice della campagna è <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b></div>`;
   return `<p class="small muted">Durante la sessione puoi aggiornare cuori, energie e oggetti di tutti da qui.</p>${S.eroi.map((h) => schedaEroe(h, true)).join('')}`;
 }
 
@@ -848,7 +848,7 @@ function tabDiario() {
     <p class="small muted">${dal ? `Ultima sessione iniziata: ${quando(dal)}` : 'Nessuna sessione segnata finora.'}</p>
     <button class="full secondario" data-act="segna-sessione">Inizia nuova sessione da adesso</button></div>
     <h2>${dal ? 'Dall\'ultima sessione' : 'Tutto il diario'} (${nuovi.length})</h2>
-    ${nuovi.map(riga).join('') || '<div class="box vuoto-stato">Niente di nuovo.</div>'}
+    ${nuovi.map(riga).join('') || `<div class="box vuoto-stato">${ic('libro')}Niente di nuovo.</div>`}
     ${vecchi.length ? `<details><summary>Sessioni precedenti (${vecchi.length})</summary>${vecchi.map(riga).join('')}</details>` : ''}
     ${giocate.length ? `<h2>Minigiochi${dal ? ' dall\'ultima sessione' : ''} (${giocate.length})</h2><div class="box">${giocate.map((g) =>
       `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}`;
