@@ -471,10 +471,13 @@ function boxMinigioco(eroe, prova = null) {
   };
   let corpo = '';
   if (g.tipo === 'scegli') {
-    corpo = `<div class="mini-griglia n${g.n}">${Array.from({ length: g.n }, (_, i) => {
-      if (!finita) return tasto(i, g.disegno(), 'mini-casella').replace('<button', `<button style="--i:${i}" aria-label="${g.nome} ${i + 1}"`);
-      if (i !== p.casella) return `<div class="mini-casella spento">${g.disegno()}</div>`;
-      return `<div class="mini-casella scelto ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`;
+    // un'unica scena: gli oggetti sono sparsi a mano, quelli più in alto sono più lontani e più piccoli
+    const posti = g.n === 3 ? [[22, 48], [52, 30], [80, 56]] : [[16, 42], [48, 34], [82, 44], [28, 76], [62, 72], [86, 82]];
+    corpo = `<div class="scena scena-${gioco}">${posti.map(([x, y], i) => {
+      const dove = `style="--i:${i};--x:${x}%;--y:${y}%;--s:${(0.6 + y / 100 * 0.6).toFixed(2)}"`;
+      if (!finita) return tasto(i, g.disegno(), 'mini-casella').replace('<button', `<button ${dove} aria-label="${g.nome} ${i + 1}"`);
+      if (i !== p.casella) return `<div class="mini-casella spento" ${dove}>${g.disegno()}</div>`;
+      return `<div class="mini-casella scelto ${S.rivela === p.id ? 'rivela' : ''}" ${dove}>${premio()}</div>`;
     }).join('')}</div>`;
   } else if (g.tipo === 'pesca') {
     corpo = `<div class="lago ${finita ? 'fermo' : ''}">${galleggiante()}</div>${finita

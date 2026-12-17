@@ -287,3 +287,18 @@ svg.ic { height: 1em; width: auto; vertical-align: -0.12em; }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 10px; font-size: 18px; }
 .legenda span { display: inline-flex; align-items: center; gap: 4px; }
 .legenda i { width: 16px; height: 16px; border: 1px solid rgba(26,20,38,.4); background-size: 100%; }
+/* minigiochi a scelta: un'unica scena con gli oggetti sparsi (al posto della griglia di carte) */
+.scena { position: relative; height: 190px; margin: 10px 0; border: 2px solid var(--contorno); overflow: hidden; }
+.scena-cespugli { background: linear-gradient(#8cc8f0 0 24%, #3f8a3a 24% 30%, #9ccc5a 30% 100%); --suolo: 30%; }
+.scena-cespugli::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='1' y='5' width='1' height='2' fill='%236a9a38'/><rect x='2' y='4' width='1' height='3' fill='%236a9a38'/><rect x='5' y='1' width='1' height='2' fill='%236a9a38'/></svg>") 0 0 / 24px; }
+.scena-rocce { background: linear-gradient(#b8d0e8 0 18%, #8a6a58 18% 22%, #b0906a 22% 100%); --suolo: 22%; }
+.scena-rocce::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='1' y='5' width='2' height='1' fill='%23806448'/><rect x='5' y='2' width='1' height='1' fill='%23806448'/></svg>") 0 0 / 24px; }
+.scena-luci { background: linear-gradient(#141c2a 0 30%, #2a3a44 30% 36%, #24322a 36% 100%); --suolo: 36%; }
+.scena-luci::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='1' y='2' width='1' height='5' fill='%233a5a2a'/><rect x='1' y='1' width='1' height='1' fill='%237a4a22'/><rect x='5' y='6' width='2' height='1' fill='%234a6a6a'/></svg>") 0 0 / 28px; }
+.scena::before { content: ''; position: absolute; inset: var(--suolo) 0 0; }
+.scena .mini-casella { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; scale: var(--s); min-height: 0; padding: 0; background: none; border: none; box-shadow: none; }
+.scena button.mini-casella { min-width: 56px; min-height: 56px; }
+.scena button.mini-casella:hover, .scena button.mini-casella:focus-visible { background: none; filter: brightness(1.15) drop-shadow(0 0 3px #fff); }
+.scena .mini-casella.spento { opacity: .45; }
+.scena .mini-casella.scelto { z-index: 2; scale: 1; left: clamp(70px, var(--x), calc(100% - 70px)); top: clamp(40px, var(--y), calc(100% - 40px)); min-width: 120px; padding: 4px 6px; background: var(--oro); border: 2px solid var(--contorno); box-shadow: 3px 3px 0 var(--contorno); }
+.scena-luci button.mini-casella svg { animation: fluttua 1.6s ease-in-out calc(var(--i) * -.5s) infinite alternate; }
