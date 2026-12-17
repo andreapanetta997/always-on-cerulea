@@ -238,11 +238,14 @@ function bannerInstalla() {
 }
 
 // ---- Creazione eroe ----
-// Contatore − valore + (comodo al tocco). Gli attributi si scambiano i valori, così restano sempre 3, 2 e 1
-const passo = (campo, nome, val, max, attributo = false) => `<div class="stat"><span class="nome">${nome}</span>
-  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="-1" data-max="${max}" ${attributo ? 'data-scambia="1"' : ''} aria-label="meno ${nome}">−</button>
+// Contatore − valore + (comodo al tocco)
+const passo = (campo, nome, val, max) => `<div class="stat"><span class="nome">${nome}</span>
+  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="-1" data-max="${max}" aria-label="meno ${nome}">−</button>
   <span class="val" id="val-${campo}">${val}</span><input type="hidden" name="${campo}" value="${val}">
-  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="1" data-max="${max}" ${attributo ? 'data-scambia="1"' : ''} aria-label="più ${nome}">+</button></div>`;
+  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="1" data-max="${max}" aria-label="più ${nome}">+</button></div>`;
+// Attributi: tre tasti 1·2·3; scegliere un valore già usato lo scambia, così restano sempre 3, 2 e 1
+const valoreAttributo = (campo, nome, val) => `<div class="stat" role="radiogroup" aria-label="${nome}"><span class="nome">${nome}</span><div class="scelta-num">${
+  [1, 2, 3].map((n) => `<label class="tasto-stirpe"><input type="radio" name="${campo}" value="${n}" ${n === val ? 'checked' : ''} data-act-change="valore-attributo">${n}</label>`).join('')}</div></div>`;
 function vistaCreaEroe(codice) {
   const st = Object.keys(D.STIRPI);
   return `
@@ -258,7 +261,7 @@ function vistaCreaEroe(codice) {
     <label>Aspetto</label>
     ${passo('tipo', 'Tipo', 1, 2)}${passo('corporatura', 'Corporatura', 1, 3)}
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
-    ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => passo(k, a.nome, 3 - i, 3, true)).join('')}
+    ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => valoreAttributo(k, a.nome, 3 - i)).join('')}
     <p class="small" id="anteprima-attributi"></p>
     <label>Oggetto speciale</label>
     <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
@@ -755,6 +758,12 @@ document.addEventListener('change', async (ev) => {
   if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; render(); return; }
   const a = el.dataset.actChange;
   if (a === 'anteprima-eroe') anteprimaEroe();
+  if (a === 'valore-attributo') {
+    const f = el.form, attr = Object.keys(D.ATTRIBUTI), libero = [1, 2, 3].find((n) => attr.every((k) => +f[k].value !== n));
+    const altro = attr.find((k) => k !== el.name && f[k].value === el.value);
+    if (altro) f.querySelector(`input[name="${altro}"][value="${libero}"]`).checked = true;
+    anteprimaEroe();
+  }
   if (a === 'dest') { const s = new Set(S.editor.eroi); el.checked ? s.add(el.value) : s.delete(el.value); S.editor.eroi = [...s]; }
   if (a === 'libera') S.editor.risposta_libera = el.checked;
   if (a === 'borsa') aggiornaEroe(el.dataset.h, { borsa_grande: el.checked });
@@ -863,10 +872,6 @@ const azioni = {
     const f = el.form, campo = el.dataset.campo, v = +f[campo].value, nuovo = v + +el.dataset.d;
     if (nuovo < 1 || nuovo > +el.dataset.max) return;
     const imposta = (k, x) => { f[k].value = x; document.getElementById(`val-${k}`).textContent = x; };
-    if (el.dataset.scambia) {
-      const altro = Object.keys(D.ATTRIBUTI).find((k) => k !== campo && +f[k].value === nuovo);
-      if (altro) imposta(altro, v);
-    }
     imposta(campo, nuovo);
     anteprimaEroe();
   },
