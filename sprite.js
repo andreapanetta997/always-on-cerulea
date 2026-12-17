@@ -94,6 +94,32 @@ const GALLEGGIANTE = [
 ];
 export const luce = () => pixelArt(LUCE, { a: '#3a8a8a', B: '#7af0e0', W: '#f0fff8' }, 6, 'pix');
 export const galleggiante = () => pixelArt(GALLEGGIANTE, { K, R: '#e84048', W: '#f4ead2' }, 5, 'pix galleggiante');
+// ---------- Icone piccole (stanno nel testo, alte 1em) al posto delle emoji ----------
+const ICONE = {
+  gemma: [['..KKK..', '.KWGGK.', 'KWGGGgK', 'KGGGggK', '.KGggK.', '..KgK..', '...K...'], { G: '#4fd1ff', g: '#2a8ac0', W: '#d8f6ff' }],
+  chiave: [['.KKK.....', 'KYWYKKKKK', 'KY.YYYYYK', 'KYYYKYKYK', '.KKK.K.K.'], { Y: '#ffcf4a', W: '#fff0b0' }],
+  mela: [['...Kg..', '..KgK..', '.KRKRK.', 'KRWRRRK', 'KRRRRRK', 'KRRRRrK', '.KRrrK.', '..KKK..'], { g: '#4fae4a', R: '#e84048', r: '#a8323a', W: '#ffd0d0' }],
+  carne: [['....KKK.', '...KMMMK', '...KMWMK', '...KMMMK', '..KBKKK.', '.KBK....', 'KBBK....', '.KK.....'], { M: '#c0703a', W: '#f0b080', B: '#f4ead2' }],
+  dado: [['...K...', '..KWK..', '..KWK..', '.KWWWK.', '.KWKWK.', 'KWWWWWK', 'KKKKKKK'], { W: '#f4ead2' }],
+  fiamma: [['...K...', '..KRK..', '.KRRK..', '.KROYK.', 'KROYYRK', 'KRYYYRK', '.KRYRK.', '..KKK..'], { R: '#e84048', O: '#ff8a3a', Y: '#ffcf4a' }],
+  frammento: [['...K..', '..KYK.', '..KYWK', '.KYYYK', '.KYYOK', 'KYYOK.', 'KKKK..'], { Y: '#ffcf4a', O: '#c8901a', W: '#fff6c8' }],
+  cuore: [['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { R: '#e84048', W: '#ffd0d0' }],
+  energia: [['...K...', '..KGK..', '.KGWGK.', 'KGGGGGK', '.KGgGK.', '..KgK..', '...K...'], { G: '#3ddc84', g: '#1f9a58', W: '#d8ffe8' }],
+  cuore_max: [['.YY.YY.', 'YRRYRRY', 'YRWRRRY', 'YRRRRRY', '.YRRRY.', '..YRY..', '...Y...'], { Y: '#ffcf4a', R: '#e84048', W: '#ffd0d0' }],
+  energia_max: [['...Y...', '..YGY..', '.YGWGY.', 'YGGGGGY', '.YGgGY.', '..YgY..', '...Y...'], { Y: '#ffcf4a', G: '#3ddc84', g: '#1f9a58', W: '#d8ffe8' }],
+  campana: [['...K...', '..KYK..', '.KYWYK.', '.KYYYK.', '.KYYYK.', 'KYYYYYK', 'KKKKKKK', '...K...'], { Y: '#ffcf4a', W: '#fff0b0' }],
+  scintilla: [['...Y...', '..YWY..', 'YYWWWYY', '..YWY..', '...Y...'], { Y: '#ffcf4a', W: '#fffbe0' }],
+  legna: [['.KKKKKK.', 'KBBBBBWK', 'KBBBBWwK', 'KBBBBBWK', '.KKKKKK.'], { B: '#8a5a2a', W: '#e0b878', w: '#b08848' }],
+  freccia: [['.....KK', '....KWK', '...KBK.', '..KBK..', '.KBK...', 'KRK....', 'RK.....'], { B: '#8a5a2a', W: '#d4d4de', R: '#e84048' }],
+  luna: [['..KKK..', '.KYYKK.', 'KYYK...', 'KYYK...', 'KYYK...', '.KYYKK.', '..KKK..'], { Y: '#fff0b0' }],
+  amo: [['...K...', '..KRK..', '.KRWRK.', '.KRRRK.', 'KWWWWWK', '.KWWWK.', '..KKK..'], { R: '#e84048', W: '#f4ead2' }],
+  croce: [['K...K', '.K.K.', '..K..', '.K.K.', 'K...K'], { K: '#c0303a' }],
+};
+// Icona pixel in linea col testo; nome sconosciuto = stringa vuota
+export const ic = (nome) => {
+  const d = ICONE[nome];
+  return d ? pixelArt(d[0], { K, ...d[1] }, 2, 'ic') : '';
+};
 export const segnaposto = () => pixelArt(SEGNAPOSTO, { K, R: '#e84048', W: '#ffd0d0' }, 3, 'pix');
 export const energia = (piena) => pixelArt(ENERGIA, piena ? { K, G: '#3ddc84', g: '#1f9a58', W: '#d8ffe8' } : { K, G: '#3a3f66', g: '#30345a', W: '#4a5080' }, 4, 'pix');
 

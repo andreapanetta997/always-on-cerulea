@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -263,7 +263,7 @@ function vistaCreaEroe(codice) {
     <input type="hidden" name="codice" value="${esc(codice)}">
     ${SPRITE_EROI ? '<div class="sprite-anteprima" id="sprite-anteprima"></div>' : ''}
     <label>Nome dell'eroe</label>
-    <div class="row"><input name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">🎲</button></div>
+    <div class="row"><input name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">${ic('dado')}</button></div>
     <label>Stirpe</label>
     <div class="scelta-stirpe">${st.map((s, i) => `<label class="tasto-stirpe"><input type="radio" name="stirpe" value="${s}" ${i ? '' : 'checked'} data-act-change="anteprima-eroe">${s}</label>`).join('')}</div>
     <p class="small muted" id="desc-stirpe"></p>
@@ -274,7 +274,7 @@ function vistaCreaEroe(codice) {
     <p class="small" id="anteprima-attributi"></p>
     <label>Oggetto speciale</label>
     <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
-    <button type="button" class="icona secondario" data-act="dado-campo" data-campo="oggetto" data-lista="OGGETTI" title="Tira l'oggetto">🎲</button></div>
+    <button type="button" class="icona secondario" data-act="dado-campo" data-campo="oggetto" data-lista="OGGETTI" title="Tira l'oggetto">${ic('dado')}</button></div>
     <p class="small muted">Partirai con 3 cuori, 3 energie, 15 gemme, una borsa piccola (4 slot) e l'arma della tua stirpe.</p>
     <button class="full" type="submit">Entra a Cerulea</button>
   </form>`;
@@ -330,7 +330,7 @@ function chipsEffetti(e) {
   for (const [k, v] of Object.entries(e)) {
     const def = D.EFFETTI[k];
     if (!def) continue;
-    if (def.num) { if (+v) out.push(`<span class="chip ${v > 0 ? 'pos' : 'neg'}">${def.icona} ${v > 0 ? '+' : ''}${v} ${def.nome}</span>`); }
+    if (def.num) { if (+v) out.push(`<span class="chip ${v > 0 ? 'pos' : 'neg'}">${def.pix ? ic(def.pix) : def.icona} ${v > 0 ? '+' : ''}${v} ${def.nome}</span>`); }
     else for (const x of v || []) {
       const cls = k.startsWith('segni') ? 'segno' : k.endsWith('remove') ? 'neg' : 'pos';
       out.push(`<span class="chip ${cls}">${def.icona} ${esc(x)}</span>`);
@@ -452,7 +452,7 @@ const MINIGIOCHI = {
   oste: { nome: 'Dadi con l\'oste', tipo: 'oste', invito: 'L\'oste ti sfida: due dadi a testa, vince chi fa di più. Vittoria 2 gemme, pareggio 1.' },
   bivacco: { nome: 'Bivacco', tipo: 'bivacco', invito: 'Siete in viaggio e vi accampate per la notte. Cosa fai prima di dormire?' },
 };
-const BIVACCO = ['🪵 Cerco legna da vendere', '🏹 Vado a caccia', '💤 Riposo'];
+const BIVACCO = [`${ic('legna')} Cerco legna da vendere`, `${ic('freccia')} Vado a caccia`, `${ic('luna')} Riposo`];
 // prova: nome del gioco in modalità debug (S.prove), altrimenti la partita vera di oggi
 function boxMinigioco(eroe, prova = null) {
   const t = prova ? null : D.TERRENI[D.terrenoDi(S.c.posizione)];
@@ -462,7 +462,13 @@ function boxMinigioco(eroe, prova = null) {
   const finita = p?.stato === 'fine';
   const serie = p ? p.serie : miei.find((m) => m.giorno === giornoRoma(1))?.serie || 0;
   const tasto = (mossa, testo, cls = '') => `<button class="${cls}" data-act="minigioco" data-gioco="${gioco}" data-mossa="${mossa}" ${prova ? 'data-prova="1"' : ''}>${testo}</button>`;
-  const premio = () => (Object.keys(p.premio).length ? chipsEffetti(p.premio) : '<span class="small">Niente…</span>');
+  // appena rivelato: le icone del premio schizzano fuori (oro per chiave e spuntino), il "niente" fa spallucce
+  const premio = () => {
+    const festa = S.rivela === p.id, pr = p.premio;
+    if (!Object.keys(pr).length) return `<span class="small ${festa ? 'sbuffo' : ''}">Niente…</span>`;
+    const raro = pr.chiavi || pr.spuntini, icona = pr.chiavi ? 'chiave' : pr.spuntini ? 'mela' : pr.energie ? 'energia' : 'gemma';
+    return chipsEffetti(pr) + (festa ? `<span class="scoppio ${raro ? 'raro' : ''}" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}">${ic(icona)}</i>`).join('')}</span>` : '');
+  };
   let corpo = '';
   if (g.tipo === 'scegli') {
     corpo = `<div class="mini-griglia n${g.n}">${Array.from({ length: g.n }, (_, i) => {
@@ -473,23 +479,23 @@ function boxMinigioco(eroe, prova = null) {
   } else if (g.tipo === 'pesca') {
     corpo = `<div class="lago ${finita ? 'fermo' : ''}">${galleggiante()}</div>${finita
       ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
-      : `<button class="full" data-act="pesca-lancia">🎣 Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
+      : `<button class="full" data-act="pesca-lancia">${ic('amo')} Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
   } else if (g.tipo === 'rischio') {
     const passi = p?.passi || 0, perso = finita && passi > 0 && !p.premio.gemme;
-    corpo = `<div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? '✖' : '◆') : ''}</div>`).join('')}</div>
+    corpo = `<div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? ic('croce') : ic('gemma')) : ''}</div>`).join('')}</div>
       ${finita ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${perso ? `<span class="small">${g.perdita}</span>` : premio()}</div>`
         : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
   } else if (g.tipo === 'oste') {
     const d = p?.dati;
     corpo = finita && d?.tu ? `<div class="dadi ${S.atterra === p.id ? 'attesa' : ''}">${[...d.tu.map((v) => `<div class="d4 top">${v}</div>`), ...d.oste.map((v) => `<div class="d4 oste">${v}</div>`)].join('')}</div>
       <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}</div><div class="mini-esito">${premio()}</div>`
-      : tasto(0, '🎲 Accetta la sfida', 'full');
+      : tasto(0, `${ic('dado')} Accetta la sfida`, 'full');
   } else {
     corpo = finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
       : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`;
   }
   return `<div class="box pergamena minigioco" data-gioco="${gioco}">
-    <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">🔥 ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
+    <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">${ic('fiamma')} ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
     <p class="small">${finita ? (prova ? 'Prova finita: nessun premio reale.' : 'Per oggi hai già tentato la sorte: torna domani!') : `${prova ? 'Prova, nessun premio reale. ' : ''}${g.invito}`}</p>
     ${corpo}
     ${prova && finita ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>`}
@@ -504,7 +510,7 @@ function cardEventoGiocatore(e) {
       <div class="row spread"><div class="evento-luogo">${esc(e.luogo || 'Da qualche parte a Cerulea')}</div><span class="stato in_attesa">NUOVO</span></div>
       <div class="scenario">${esc(e.scenario)}</div>
       ${e.opzioni.map((o, i) => `<button class="opzione" data-act="scegli" data-ev="${e.id}" data-i="${i}">
-        <span>▶ ${esc(o.testo)}</span>${o.attributo ? `<span class="tag">🎲 ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</button>`).join('')}
+        <span>▶ ${esc(o.testo)}</span>${o.attributo ? `<span class="tag">${ic('dado')} ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</button>`).join('')}
       ${e.risposta_libera ? `<label>${e.opzioni.length ? 'Oppure scrivi tu cosa fai' : 'Cosa fai?'}</label>
         <textarea id="libero-${e.id}" placeholder="Descrivi l'azione del tuo eroe…"></textarea>
         <button class="secondario full" style="margin-top:8px" data-act="rispondi-libero" data-ev="${e.id}">Invia al master</button>` : ''}
@@ -563,18 +569,18 @@ function schedaEroe(h, modificabile) {
   return `<div class="box">
     <div class="row" style="flex-wrap:nowrap;gap:14px">${SPRITE_EROI ? spriteEroe(h, 110) : ''}<div><h2 style="margin:0 0 4px">${esc(h.name)}</h2>
       <span class="muted small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
-    <p class="small">✨ ${esc(st?.speciale || '')}</p>
+    <p class="small">${ic('scintilla')} ${esc(st?.speciale || '')}</p>
     <div class="row spread" style="margin-top:10px"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>
       ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="-1" aria-label="perdi cuore">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="1" aria-label="recupera cuore">+</button></div>` : ''}</div>
     <div class="row spread"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>
       ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="energie" data-d="-1" aria-label="spendi energia">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="energie" data-d="1" aria-label="recupera energia">+</button></div>` : ''}</div>
     <div class="attributi" style="margin:12px 0">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<div class="attributo"><div class="l">${a.nome}</div><div class="n">${h[k]}</div></div>`).join('')}</div>
-    ${ctl('gemme', '◆ Gemme', h.gemme)}
-    ${ctl('chiavi', '⚿ Chiavi', h.chiavi)}
-    ${ctl('spuntini', '🍎 Spuntini <span class="muted small">(+1♥ +1✦)</span>', h.spuntini)}
-    ${ctl('pasti', '🍖 Pasti <span class="muted small">(+3♥ +3✦)</span>', h.pasti)}
-    ${ctl('frammenti', '▲ Frammenti della Trinità', h.frammenti, isMaster())}
-    ${isMaster() ? ctl('cuori_max', '❤ Cuori massimi', h.cuori_max) + ctl('energie_max', '✧ Energie massime', h.energie_max) : ''}
+    ${ctl('gemme', `${ic('gemma')} Gemme`, h.gemme)}
+    ${ctl('chiavi', `${ic('chiave')} Chiavi`, h.chiavi)}
+    ${ctl('spuntini', `${ic('mela')} Spuntini <span class="muted small">(+1♥ +1✦)</span>`, h.spuntini)}
+    ${ctl('pasti', `${ic('carne')} Pasti <span class="muted small">(+3♥ +3✦)</span>`, h.pasti)}
+    ${ctl('frammenti', `${ic('frammento')} Frammenti della Trinità`, h.frammenti, isMaster())}
+    ${isMaster() ? ctl('cuori_max', `${ic('cuore_max')} Cuori massimi`, h.cuori_max) + ctl('energie_max', `${ic('energia_max')} Energie massime`, h.energie_max) : ''}
     <h3 style="margin-top:14px">Borsa ${h.borsa_grande ? 'grande' : 'piccola'} (${h.oggetti.length}/${slot})</h3>
     <div>${h.oggetti.map((o, i) => `<span class="chip ${modificabile ? 'x' : ''}" ${modificabile ? `data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere"` : ''}>${esc(o)}${modificabile ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">vuota</span>'}</div>
     ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
@@ -611,6 +617,7 @@ function tabMappa() {
     <h2 style="margin-top:0">Mappa del mondo di superficie</h2>
     <p>${pos ? `Il gruppo si trova in <b>${pos}</b> · ${D.TERRENI[D.terrenoDi(pos)].nome}.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
     <div class="mappa"><div></div>${colonne.map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
+    <div class="legenda">${Object.entries(D.TERRENI).map(([k, t]) => `<span><i class="t-${k}"></i>${t.nome}</span>`).join('')}</div>
     ${m ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
   </div>`;
@@ -664,7 +671,7 @@ function cardEventoMaster(e) {
   return `<div class="box ${e.stato === 'risolto' ? '' : 'evidenza'}">
     <div class="row spread"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.created_at)}</div><span class="stato ${e.stato}">${e.stato.replace('_', ' ').toUpperCase()}</span></div>
     <div class="scenario small">${esc(e.scenario)}</div>
-    ${e.stato === 'in_attesa' ? `<details><summary>Opzioni ed esiti</summary>${e.opzioni.map((o, i) => `<p>▶ ${esc(o.testo)} ${o.attributo ? `<span class="chip">🎲 ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</p>${riassuntoSegreto(seg[i])}`).join('') || '<p class="muted">Solo risposta libera</p>'}</details>
+    ${e.stato === 'in_attesa' ? `<details><summary>Opzioni ed esiti</summary>${e.opzioni.map((o, i) => `<p>▶ ${esc(o.testo)} ${o.attributo ? `<span class="chip">${ic('dado')} ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</p>${riassuntoSegreto(seg[i])}`).join('') || '<p class="muted">Solo risposta libera</p>'}</details>
       <div class="row"><button class="mini pericolo" data-act="elimina-evento" data-ev="${e.id}">Annulla evento</button></div>` : ''}
     ${e.stato === 'risolto' ? `<p><b>Scelta:</b> ${esc(scelta ? scelta.testo : e.testo_libero)}</p>${htmlDadi(e.tiro)}${htmlVerdetto(e.tiro)}<p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div>` : ''}
   </div>`;
@@ -721,7 +728,7 @@ function editorEvento() {
     <label>Luogo</label>
     <input data-bind="editor.luogo" list="luoghi" value="${esc(E.luogo)}" placeholder="es. Boscombroso">
     <datalist id="luoghi">${D.LUOGHI.map((l) => `<option value="${esc(l)}">`).join('')}</datalist>
-    <label class="row spread"><span>Scenario</span><button class="mini secondario" data-act="ispirazione">🎲 Ispirazione</button></label>
+    <label class="row spread"><span>Scenario</span><button class="mini secondario" data-act="ispirazione">${ic('dado')} Ispirazione</button></label>
     <textarea data-bind="editor.scenario" placeholder="Sei nella foresta e trovi una cassa…" style="min-height:120px">${esc(E.scenario)}</textarea>
     <h2>Scelte</h2>
     ${E.opzioni.map((o, i) => `<div class="opz-editor">
@@ -798,7 +805,7 @@ function tabDiario() {
     const h = eroeDi(e.hero_id);
     const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
     return `<div class="box pergamena"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.resolved_at)}</div>
-      <p class="small">${esc(e.scenario)}</p><p><b>→ ${esc(scelta)}</b>${e.tiro ? ` <span class="small">(🎲 ${e.tiro.risultato})</span>` : ''}</p><p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div></div>`;
+      <p class="small">${esc(e.scenario)}</p><p><b>→ ${esc(scelta)}</b>${e.tiro ? ` <span class="small">(${ic('dado')} ${e.tiro.risultato})</span>` : ''}</p><p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div></div>`;
   };
   return `<div class="box">
     <p class="small">Il diario raccoglie tutto quello che gli eroi hanno fatto da soli. Leggilo a inizio sessione come riassunto.</p>
@@ -814,7 +821,7 @@ function tabDiario() {
 // ---- Opzioni ----
 function bannerNotifiche() {
   if (!('Notification' in window) || Notification.permission !== 'granted') {
-    return `<div class="box evidenza small row spread"><span>🔔 Attiva le notifiche per sapere quando ti aspetta un'avventura.</span><button class="mini" data-act="vai" data-to="#/c/${S.c.id}/opzioni">Attiva</button></div>`;
+    return `<div class="box evidenza small row spread"><span>${ic('campana')} Attiva le notifiche per sapere quando ti aspetta un'avventura.</span><button class="mini" data-act="vai" data-to="#/c/${S.c.id}/opzioni">Attiva</button></div>`;
   }
   return '';
 }
