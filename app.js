@@ -345,12 +345,29 @@ const oggettoEffetti = (lista) => {
 };
 
 // ---- Dadi ----
-function htmlDadi(t, rotola = false) {
+// attesa: il risultato resta nascosto finché atterra() non ci posa sopra i dadi 3D
+function htmlDadi(t, attesa = false) {
   if (!t) return '';
   const top = t.dadi.indexOf(t.risultato);
-  return `<div class="dadi">${t.dadi.map((v, i) => `<div class="d4 ${rotola ? 'rotola' : i === top ? 'top' : 'scarto'}" style="--i:${i}">${rotola ? '' : v}</div>`).join('')}</div>`;
+  return `<div class="dadi ${attesa ? 'attesa' : ''}">${t.dadi.map((v, i) => `<div class="d4 ${i === top ? 'top' : 'scarto'}" style="--i:${i}">${v}</div>`).join('')}</div>`;
 }
-const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
+// Dado 3D: tetraedro regolare con una faccia verso chi guarda (y in giù, z verso lo schermo), centro nell'origine
+const LATO = 60, ALT = LATO * Math.sqrt(3) / 2, RAGGIO = LATO / (2 * Math.sqrt(6));
+const VERTICI = [[0, -2 * ALT / 3, RAGGIO], [-LATO / 2, ALT / 3, RAGGIO], [LATO / 2, ALT / 3, RAGGIO], [0, 0, -3 * RAGGIO]];
+const FACCE = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [3, 2, 1]];
+const TINTE = ['#f4ead2', '#d8caa8', '#c2b38e', '#e6d9b8'];
+// matrix3d che porta il triangolo della faccia (punta in alto) sui tre vertici, col lato visibile verso l'esterno
+function matrice([a, b, c]) {
+  const [A, B, C] = [a, b, c].map((k) => VERTICI[k]);
+  const meno = (u, v) => u.map((x, k) => x - v[k]), per = (u, f) => u.map((x) => x * f);
+  const ex = per(meno(C, B), 1 / LATO), ey = per(meno(per(B.map((x, k) => x + C[k]), 0.5), A), 1 / ALT);
+  const ez = [ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2], ex[0] * ey[1] - ex[1] * ey[0]];
+  const centro = [A, B, C].reduce((s, v) => s.map((x, k) => x + v[k] / 3), [0, 0, 0]);
+  if (ez.reduce((s, x, k) => s + x * centro[k], 0) < 0) return matrice([a, c, b]);
+  const T = meno(A, per(ex, LATO / 2));
+  return `matrix3d(${[...ex, 0, ...ey, 0, ...ez, 0, ...T, 1].map((x) => +x.toFixed(4)).join(',')})`;
+}
+const posa = (p) => `translate(${p.x}px, ${p.y}px) perspective(700px) rotateX(${p.rx}deg) rotateY(${p.ry}deg) rotateZ(${p.rz}deg)`;
 // Lancio: i dadi rimbalzano per tutto lo schermo in uno strato sopra la pagina, poi atterra() li porta ai loro posti
 const casuale = (x) => Math.random() * x;
 async function lancio(n, ms) {
@@ -359,27 +376,35 @@ async function lancio(n, ms) {
   document.body.append(strato);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return strato;
   for (let i = 0; i < (n > 0 ? n : 2); i++) {
-    const d = document.createElement('div'), giri = 3 + casuale(3);
-    d.className = 'd4 rotola'; d.style.setProperty('--i', i);
+    const d = document.createElement('div');
+    d.className = 'dado3d';
+    d.innerHTML = FACCE.map((f, k) => `<div class="d4 faccia" style="transform:${matrice(f)};background:${TINTE[k]}">${d4()}</div>`).join('');
     strato.append(d);
-    const passi = Array.from({ length: 6 }, (_, k) => ({ x: casuale(innerWidth - 56), y: casuale(innerHeight - 56), r: k * giri * 60 }));
-    d.dataset.r = passi[5].r;
-    d.animate(passi.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px) rotate(${p.r}deg)` })), { duration: ms, easing: 'cubic-bezier(.2, .6, .3, 1)', fill: 'forwards' });
+    let r = { rx: 0, ry: 0, rz: 0 };
+    const passi = Array.from({ length: 6 }, () => (r = {
+      x: 40 + casuale(innerWidth - 80), y: 50 + casuale(innerHeight - 100),
+      rx: r.rx + 120 + casuale(240), ry: r.ry + 120 + casuale(240), rz: r.rz + casuale(180),
+    }));
+    d.fine = passi[5];
+    d.animate(passi.map((p) => ({ transform: posa(p) })), { duration: ms, easing: 'cubic-bezier(.2, .6, .3, 1)', fill: 'forwards' });
   }
   await sleep(ms);
   return strato;
 }
-function atterra(strato, dove) {
-  const finali = dove?.querySelectorAll('.dadi .d4') || [];
-  strato.querySelectorAll('.d4').forEach((d, i) => {
-    if (!finali[i]) return;
-    const a = d.getBoundingClientRect(), b = finali[i].getBoundingClientRect();
-    finali[i].animate([
-      { transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px, ${a.y + a.height / 2 - b.y - b.height / 2}px) rotate(${d.dataset.r % 360}deg)`, opacity: 1 },
-      { transform: 'none', opacity: 1 },
-    ], { duration: 450, delay: i * 80, easing: 'cubic-bezier(.2, 1.3, .4, 1)', fill: 'backwards' });
-  });
+// Ogni dado vola al suo posto girando fino a mostrare di fronte la faccia col risultato, poi lascia il posto al dado piatto
+async function atterra(strato, dove) {
+  const gruppo = dove?.querySelector('.dadi.attesa'), finali = gruppo ? [...gruppo.children] : [];
+  const giro = (v) => Math.ceil(v / 360) * 360 + 360;
+  await Promise.all([...strato.children].map((d, i) => {
+    const f = finali[i], p = d.fine;
+    if (!f || !p) return null;
+    d.firstChild.textContent = f.textContent;
+    const b = f.getBoundingClientRect();
+    return d.animate([{ transform: posa(p) }, { transform: posa({ x: b.x + LATO / 2, y: b.y + 2 * ALT / 3, rx: giro(p.rx), ry: giro(p.ry), rz: giro(p.rz) }) }],
+      { duration: 700, delay: i * 90, easing: 'cubic-bezier(.3, 1.2, .5, 1)', fill: 'forwards' }).finished;
+  }));
   strato.remove();
+  gruppo?.classList.replace('attesa', 'mostra');
 }
 function htmlVerdetto(t) {
   if (!t) return '';
@@ -437,7 +462,7 @@ async function scegli(evId, i, testo) {
   notifica(evId, 'risposta');
   dialog(`
     <h3>${esc(opt ? opt.testo : 'La tua scelta')}</h3>
-    ${htmlDadi(data.tiro)}${htmlVerdetto(data.tiro)}
+    ${htmlDadi(data.tiro, !!strato)}${htmlVerdetto(data.tiro)}
     ${data.stato === 'risolto'
       ? `<p class="scenario">${esc(data.esito)}</p><div>${chipsEffetti(data.effetti)}</div>`
       : `<p>Risposta inviata! Il master deciderà cosa succede e riceverai una notifica.</p>`}
@@ -851,7 +876,7 @@ const azioni = {
     box.innerHTML = '';
     const strato = await lancio(n, 1100);
     S.dadi.ultimo = { ...tiroLocale(n), attributo: k, n: Math.max(n, 0) };
-    box.innerHTML = htmlDadi(S.dadi.ultimo) + htmlVerdetto(S.dadi.ultimo);
+    box.innerHTML = htmlDadi(S.dadi.ultimo, true) + htmlVerdetto(S.dadi.ultimo);
     atterra(strato, box);
   },
   'tira-dd': () => { document.getElementById('esito-altro').textContent = `DD: ${D.tiraDD()}`; },
