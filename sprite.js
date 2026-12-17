@@ -143,6 +143,11 @@ const ICONE = {
   amo: [['...K...', '..KRK..', '.KRWRK.', '.KRRRK.', 'KWWWWWK', '.KWWWK.', '..KKK..'], { R: '#e84048', W: '#f4ead2' }],
   boccale: [['.WWWWW...', 'KWWWWWK..', 'KYYYYYKKK', 'KYOYYYK.K', 'KYOYYYK.K', 'KYOYYYKKK', 'KYYYYYK..', '.KKKKK...'], { W: '#fffbe0', Y: '#ffcf4a', O: '#c8901a' }],
   tenda: [['....K....', '...KBK...', '..KBbBK..', '..KBKBK..', '.KBKKKBK.', '.KBKKKBK.', 'KBBKKKBBK', 'KKKKKKKKK'], { B: '#c8a060', b: '#e8c890' }],
+  pergamena: [['.KKKKKK.', 'KWPPPPWK', '.KPKKPK.', '.KPPPPK.', '.KPKKPK.', '.KPPPPK.', 'KWPPPPWK', '.KKKKKK.'], { P: '#f4ead2', W: '#c9b994' }],
+  mappa: [['KKKKKKKK', 'KGGBBGGK', 'KGRBBGGK', 'KGGGBBGK', 'KYGGBGGK', 'KGGGGBBK', 'KKKKKKKK'], { G: '#9ccc5a', B: '#3a7ec8', R: '#e84048', Y: '#e6c36a' }],
+  ingranaggio: [['...KK...', '.KKGGKK.', '.KGGGGK.', 'KGGKKGGK', 'KGGKKGGK', '.KGGGGK.', '.KKGGKK.', '...KK...'], { G: '#c8cce0' }],
+  libro: [['KKKKKKK.', 'KRRRRRWK', 'KRYRRRWK', 'KRRRRRWK', 'KRRRRRWK', 'KRRRRRWK', 'KKKKKKKK'], { R: '#247ac4', Y: '#ffcf4a', W: '#f4ead2' }],
+  elmo: [['..KKKK..', '.KGGGGK.', 'KGWGGGGK', 'KGGGGGGK', 'KKKKKKKK', 'KGGKKGGK', '.KGGGGK.', '..KKKK..'], { G: '#c8cce0', W: '#ffffff' }],
   croce: [['K...K', '.K.K.', '..K..', '.K.K.', 'K...K'], { K: '#c0303a' }],
 };
 // Icona pixel in linea col testo; nome sconosciuto = stringa vuota

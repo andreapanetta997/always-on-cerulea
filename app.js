@@ -328,8 +328,8 @@ function vistaCampagna() {
   // +1 sulla scheda Avventure finché il minigioco di oggi non è stato giocato
   const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma()) : 0;
   const tabs = m
-    ? [['eventi', 'Eventi', daRisolvere], ['eroi', 'Eroi'], ['mappa', 'Mappa'], ['diario', 'Diario'], ['opzioni', 'Altro']]
-    : [['avventure', 'Avventure', nuovi], ['scheda', 'Scheda'], ['mappa', 'Mappa'], ['dadi', 'Dadi'], ['opzioni', 'Altro']];
+    ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'], ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
+    : [['avventure', 'Avventure', nuovi, 'pergamena'], ['scheda', 'Scheda', 0, 'cuore'], ['mappa', 'Mappa', 0, 'mappa'], ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
   let corpo = '';
   if (S.tab === 'mappa') corpo = tabMappa();
   else if (m) {
@@ -340,7 +340,7 @@ function vistaCampagna() {
   }
   return `
   ${barra(S.c.name, '#/')}
-  <div class="tabs">${tabs.map(([k, l, n]) => `<button class="${S.tab === k ? 'attivo' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="vai" data-to="#/c/${S.c.id}/${k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}</div>
+  <nav class="tabs">${tabs.map(([k, l, n, i]) => `<button class="${S.tab === k ? 'attivo' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="vai" data-to="#/c/${S.c.id}/${k}"><span class="tab-ic">${ic(i)}${n ? `<span class="badge">${n}</span>` : ''}</span>${l}</button>`).join('')}</nav>
   ${corpo}`;
 }
 

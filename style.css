@@ -25,12 +25,11 @@ body {
   line-height: 1.25;
   min-height: 100dvh;
   padding-bottom: env(safe-area-inset-bottom);
-  background-image:
-    radial-gradient(circle at 20% 0%, #23306a 0, transparent 50%),
-    radial-gradient(circle at 100% 100%, #1b2a55 0, transparent 40%);
-  background-attachment: fixed;
+  /* cielo notturno pixel: stelline sparse su un motivo 32x32, niente sfumature lisce */
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'><rect x='3' y='5' width='1' height='1' fill='%23283066'/><rect x='19' y='2' width='1' height='1' fill='%235f6ab0'/><rect x='27' y='17' width='1' height='1' fill='%23283066'/><rect x='11' y='22' width='1' height='1' fill='%23283066'/><rect x='22' y='27' width='1' height='1' fill='%235f6ab0'/></svg>");
+  background-size: 96px;
 }
-#app { max-width: 720px; margin: 0 auto; padding: 0 14px 90px; }
+#app { max-width: 720px; margin: 0 auto; padding: 0 14px calc(110px + env(safe-area-inset-bottom)); }
 .loading { padding: 40vh 0; text-align: center; font-family: var(--pixel); font-size: 12px; }
 h1, h2, h3, .pixel { font-family: var(--pixel); font-weight: normal; letter-spacing: .5px; }
 h1 { font-size: 16px; line-height: 1.5; margin: 0; }
@@ -100,10 +99,13 @@ input[type=number] { width: 72px; }
 input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outline-offset: 0; }
 
 /* Tab */
-.tabs { display: flex; gap: 0; margin: 10px 0; border-bottom: var(--bordo) solid var(--notte-3); }
-.tabs button { flex: 1; font-size: clamp(8px, 2.2vw, 10px); padding: 12px 4px; background: transparent; box-shadow: none; border: none; color: var(--grigio); }
+/* barra delle schede fissa in basso, vicina al pollice */
+.tabs { position: fixed; z-index: 30; bottom: 0; left: 50%; translate: -50% 0; width: min(100%, 720px); display: flex; background: var(--notte-2); border-top: var(--bordo) solid var(--contorno); box-shadow: 0 -3px 0 var(--notte-3); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 58px; font-size: clamp(7px, 2vw, 9px); padding: 8px 2px; background: transparent; box-shadow: none; border: none; color: var(--grigio); }
 .tabs button.attivo { color: var(--pergamena); background: var(--notte-3); }
-.tabs .badge { background: var(--cuore); color: #fff; padding: 2px 5px; margin-left: 4px; }
+.tabs .tab-ic { position: relative; font-size: 22px; line-height: 0; }
+.tabs button:not(.attivo) .tab-ic { opacity: .6; }
+.tabs .badge { position: absolute; top: -6px; right: -12px; font-size: 8px; line-height: 1; background: var(--cuore); color: #fff; padding: 2px 4px; border: 2px solid var(--contorno); }
 
 /* Scheda eroe */
 .risorse { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -182,7 +184,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outli
 
 /* Toast */
 #toast {
-  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(120px);
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(200px);
   background: var(--pergamena); color: var(--inchiostro); border: var(--bordo) solid var(--contorno); box-shadow: 4px 4px 0 var(--contorno);
   padding: 10px 16px; font-size: 20px; max-width: 92vw; transition: transform .2s steps(4); z-index: 50;
 }
@@ -193,7 +195,10 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outli
 .codice { font-family: var(--pixel); font-size: 22px; letter-spacing: 6px; color: var(--oro); text-align: center; padding: 12px 0; }
 hr { border: none; border-top: 2px dashed var(--notte-3); margin: 18px 0; }
 details summary { cursor: pointer; font-family: var(--pixel); font-size: 9px; padding: 8px 0; }
-.dialog-bg { position: fixed; inset: 0; background: rgba(5,7,18,.8); z-index: 40; display: grid; place-items: center; padding: 14px; }
+.dialog-bg { position: fixed; inset: 0; background: rgba(5,7,18,.8); z-index: 40; display: grid; place-items: center; padding: 14px; animation: velo .2s steps(3); }
+.dialog-bg > .box { animation: apri .25s steps(4); }
+@keyframes velo { from { opacity: 0; } }
+@keyframes apri { from { scale: .6; opacity: 0; } }
 .dialog-bg .box { max-width: 520px; width: 100%; max-height: 90dvh; overflow: auto; }
 @media (min-width: 600px) { body { font-size: 22px; } h1 { font-size: 13px; } }
 .scelta-stirpe { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
