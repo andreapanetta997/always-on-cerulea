@@ -348,7 +348,7 @@ const oggettoEffetti = (lista) => {
 function htmlDadi(t, rotola = false) {
   if (!t) return '';
   const top = t.dadi.indexOf(t.risultato);
-  return `<div class="dadi">${t.dadi.map((v, i) => `<div class="d4 ${rotola ? 'rotola' : i === top ? 'top' : 'scarto'}">${rotola ? '?' : v}</div>`).join('')}</div>`;
+  return `<div class="dadi">${t.dadi.map((v, i) => `<div class="d4 ${rotola ? 'rotola' : i === top ? 'top' : 'scarto'}" style="--i:${i}">${rotola ? '' : v}</div>`).join('')}</div>`;
 }
 const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
 function htmlVerdetto(t) {
