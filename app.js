@@ -275,7 +275,12 @@ function anteprimaEroe() {
   const v = (k) => +f[k].value + (s.mod[k] || 0);
   const somma = [+f.forza.value, +f.coraggio.value, +f.intuito.value].sort().join();
   document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
-  if (SPRITE_EROI) document.getElementById('sprite-anteprima').innerHTML = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 220);
+  if (SPRITE_EROI) {
+    // cambia solo il src dell'immagine esistente: ricrearla la fa sparire per un attimo (lampeggio)
+    const box = document.getElementById('sprite-anteprima'), nuovo = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 300);
+    const img = box.querySelector('img'), src = nuovo.match(/src="([^"]+)"/)[1];
+    if (!img) box.innerHTML = nuovo; else if (img.getAttribute('src') !== src) img.src = src;
+  }
   document.getElementById('anteprima-attributi').innerHTML = somma !== '1,2,3'
     ? '<span class="chip neg">Usa ogni valore (3, 2, 1) una sola volta</span>'
     : `Valori finali: <b>Forza ${v('forza')}</b> · <b>Coraggio ${v('coraggio')}</b> · <b>Intuito ${v('intuito')}</b>`;

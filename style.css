@@ -107,6 +107,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outli
 .risorse { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .sprite { flex: none; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
 .sprite-anteprima { text-align: center; padding: 6px 0 2px; }
+.sprite-anteprima img { max-width: 100%; height: auto !important; width: 216px; }
 .stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 2px dashed rgba(138,144,184,.25); }
 .stat:last-child { border-bottom: none; }
 .stat .nome { flex: 1; }
