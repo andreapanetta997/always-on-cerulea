@@ -4,3 +4,16 @@
 LEGGIMI.md
 anteprima.html
 RIEPILOGO.md
+# Claude Code Game Studios: strumenti di sviluppo, mai sul sito
+.claude
+.github
+design
+docs
+production
+src
+studio-tests
+project.yaml
+*.md
+LICENSE
+.worktreeinclude
+.gitattributes
