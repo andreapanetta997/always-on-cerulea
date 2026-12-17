@@ -480,22 +480,22 @@ function boxMinigioco(eroe, prova = null) {
       return `<div class="mini-casella scelto ${S.rivela === p.id ? 'rivela' : ''}" ${dove}>${premio()}</div>`;
     }).join('')}</div>`;
   } else if (g.tipo === 'pesca') {
-    corpo = `<div class="lago ${finita ? 'fermo' : ''}">${galleggiante()}</div>${finita
+    corpo = `<div class="lago scena scena-pesca ${finita ? 'fermo' : ''}">${galleggiante()}</div>${finita
       ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
       : `<button class="full" data-act="pesca-lancia">${ic('amo')} Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
   } else if (g.tipo === 'rischio') {
     const passi = p?.passi || 0, perso = finita && passi > 0 && !p.premio.gemme;
-    corpo = `<div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? ic('croce') : ic('gemma')) : ''}</div>`).join('')}</div>
+    corpo = `<div class="scena scena-${gioco}"><div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? ic('croce') : ic('gemma')) : ''}</div>`).join('')}</div></div>
       ${finita ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${perso ? `<span class="small">${g.perdita}</span>` : premio()}</div>`
         : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
   } else if (g.tipo === 'oste') {
     const d = p?.dati;
-    corpo = finita && d?.tu ? `<div class="dadi ${S.atterra === p.id ? 'attesa' : ''}">${[...d.tu.map((v) => `<div class="d4 top">${v}</div>`), ...d.oste.map((v) => `<div class="d4 oste">${v}</div>`)].join('')}</div>
+    corpo = finita && d?.tu ? `<div class="scena scena-oste"><div class="dadi ${S.atterra === p.id ? 'attesa' : ''}">${[...d.tu.map((v) => `<div class="d4 top">${v}</div>`), ...d.oste.map((v) => `<div class="d4 oste">${v}</div>`)].join('')}</div></div>
       <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}</div><div class="mini-esito">${premio()}</div>`
-      : tasto(0, `${ic('dado')} Accetta la sfida`, 'full');
+      : `<div class="scena scena-oste"><span class="arredo">${ic('boccale')}${ic('dado')}${ic('boccale')}</span></div>${tasto(0, `${ic('dado')} Accetta la sfida`, 'full')}`;
   } else {
-    corpo = finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
-      : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`;
+    corpo = `<div class="scena scena-bivacco"><span class="tenda">${ic('tenda')}</span><span class="falo">${ic('fiamma')}</span><span class="luna">${ic('luna')}</span></div>` + (finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
+      : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`);
   }
   return `<div class="box pergamena minigioco" data-gioco="${gioco}">
     <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">${ic('fiamma')} ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>

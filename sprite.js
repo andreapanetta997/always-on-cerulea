@@ -113,6 +113,8 @@ const ICONE = {
   freccia: [['.....KK', '....KWK', '...KBK.', '..KBK..', '.KBK...', 'KRK....', 'RK.....'], { B: '#8a5a2a', W: '#d4d4de', R: '#e84048' }],
   luna: [['..KKK..', '.KYYKK.', 'KYYK...', 'KYYK...', 'KYYK...', '.KYYKK.', '..KKK..'], { Y: '#fff0b0' }],
   amo: [['...K...', '..KRK..', '.KRWRK.', '.KRRRK.', 'KWWWWWK', '.KWWWK.', '..KKK..'], { R: '#e84048', W: '#f4ead2' }],
+  boccale: [['.WWWWW...', 'KWWWWWK..', 'KYYYYYKKK', 'KYOYYYK.K', 'KYOYYYK.K', 'KYOYYYKKK', 'KYYYYYK..', '.KKKKK...'], { W: '#fffbe0', Y: '#ffcf4a', O: '#c8901a' }],
+  tenda: [['....K....', '...KBK...', '..KBbBK..', '..KBKBK..', '.KBKKKBK.', '.KBKKKBK.', 'KBBKKKBBK', 'KKKKKKKKK'], { B: '#c8a060', b: '#e8c890' }],
   croce: [['K...K', '.K.K.', '..K..', '.K.K.', 'K...K'], { K: '#c0303a' }],
 };
 // Icona pixel in linea col testo; nome sconosciuto = stringa vuota
