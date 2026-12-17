@@ -351,6 +351,36 @@ function htmlDadi(t, rotola = false) {
   return `<div class="dadi">${t.dadi.map((v, i) => `<div class="d4 ${rotola ? 'rotola' : i === top ? 'top' : 'scarto'}" style="--i:${i}">${rotola ? '' : v}</div>`).join('')}</div>`;
 }
 const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
+// Lancio: i dadi rimbalzano per tutto lo schermo in uno strato sopra la pagina, poi atterra() li porta ai loro posti
+const casuale = (x) => Math.random() * x;
+async function lancio(n, ms) {
+  const strato = document.createElement('div');
+  strato.className = 'lancio';
+  document.body.append(strato);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return strato;
+  for (let i = 0; i < (n > 0 ? n : 2); i++) {
+    const d = document.createElement('div'), giri = 3 + casuale(3);
+    d.className = 'd4 rotola'; d.style.setProperty('--i', i);
+    strato.append(d);
+    const passi = Array.from({ length: 6 }, (_, k) => ({ x: casuale(innerWidth - 56), y: casuale(innerHeight - 56), r: k * giri * 60 }));
+    d.dataset.r = passi[5].r;
+    d.animate(passi.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px) rotate(${p.r}deg)` })), { duration: ms, easing: 'cubic-bezier(.2, .6, .3, 1)', fill: 'forwards' });
+  }
+  await sleep(ms);
+  return strato;
+}
+function atterra(strato, dove) {
+  const finali = dove?.querySelectorAll('.dadi .d4') || [];
+  strato.querySelectorAll('.d4').forEach((d, i) => {
+    if (!finali[i]) return;
+    const a = d.getBoundingClientRect(), b = finali[i].getBoundingClientRect();
+    finali[i].animate([
+      { transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px, ${a.y + a.height / 2 - b.y - b.height / 2}px) rotate(${d.dataset.r % 360}deg)`, opacity: 1 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 450, delay: i * 80, easing: 'cubic-bezier(.2, 1.3, .4, 1)', fill: 'backwards' });
+  });
+  strato.remove();
+}
 function htmlVerdetto(t) {
   if (!t) return '';
   return `<div class="verdetto ${t.fascia}">${t.molto_riuscita ? 'Molto riuscita!' : VERDETTI[t.fascia]}${t.attributo ? ` <span class="small">(${D.ATTRIBUTI[t.attributo].nome} ${t.n}D)</span>` : ''}</div>`;
@@ -396,13 +426,14 @@ async function scegli(evId, i, testo) {
   const ev = S.eventi.find((e) => e.id === evId);
   const opt = i != null ? ev.opzioni[i] : null;
   const eroe = mioEroe();
+  let strato;
   if (opt?.attributo) {
     const n = Math.max(eroe[opt.attributo], 0);
-    dialog(`<h3>${esc(opt.testo)}</h3>${htmlDadi({ dadi: Array(n > 0 ? n : 2).fill(0) }, true)}<div class="verdetto">Tiro di ${D.ATTRIBUTI[opt.attributo].nome}…</div>`);
-    await sleep(900);
+    dialog(`<h3>${esc(opt.testo)}</h3><div class="verdetto">Tiro di ${D.ATTRIBUTI[opt.attributo].nome}…</div>`);
+    strato = await lancio(n, 1100);
   }
   const { data, error } = await sb.rpc('rispondi_evento', { p_event: evId, p_scelta: i, p_testo: testo || null });
-  if (error) { chiudiDialog(); return errore(error); }
+  if (error) { strato?.remove(); chiudiDialog(); return errore(error); }
   notifica(evId, 'risposta');
   dialog(`
     <h3>${esc(opt ? opt.testo : 'La tua scelta')}</h3>
@@ -411,6 +442,7 @@ async function scegli(evId, i, testo) {
       ? `<p class="scenario">${esc(data.esito)}</p><div>${chipsEffetti(data.effetti)}</div>`
       : `<p>Risposta inviata! Il master deciderà cosa succede e riceverai una notifica.</p>`}
     <p></p><button class="full" data-act="chiudi-dialog">Continua</button>`);
+  if (strato) atterra(strato, document.getElementById('dialog'));
   await caricaDatiCampagna();
   render();
 }
@@ -816,10 +848,11 @@ const azioni = {
   tira: async (el) => {
     const h = mioEroe(), k = el.dataset.attr, n = h[k] + S.dadi.mod;
     const box = document.getElementById('esito-dadi');
-    box.innerHTML = htmlDadi({ dadi: Array(n > 0 ? n : 2).fill(0) }, true);
-    await sleep(700);
+    box.innerHTML = '';
+    const strato = await lancio(n, 1100);
     S.dadi.ultimo = { ...tiroLocale(n), attributo: k, n: Math.max(n, 0) };
     box.innerHTML = htmlDadi(S.dadi.ultimo) + htmlVerdetto(S.dadi.ultimo);
+    atterra(strato, box);
   },
   'tira-dd': () => { document.getElementById('esito-altro').textContent = `DD: ${D.tiraDD()}`; },
   'tira-1d': () => { document.getElementById('esito-altro').textContent = `1D: ${d4()}`; },

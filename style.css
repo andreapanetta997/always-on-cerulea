@@ -219,3 +219,5 @@ button.casella:hover { background: #f4e8cc; }
 .casella.qui { background: #f0c040; border-color: #1a1426; }
 .scelta-num { display: flex; gap: 8px; margin-left: auto; }
 .scelta-num .tasto-stirpe { width: 48px; padding: 12px 0; font-size: 12px; }
+.lancio { position: fixed; inset: 0; z-index: 45; pointer-events: none; filter: drop-shadow(2px 0 0 #0b0e20) drop-shadow(-2px 0 0 #0b0e20) drop-shadow(0 2px 0 #0b0e20) drop-shadow(0 -2px 0 #0b0e20) drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
+.lancio .d4 { position: absolute; left: 0; top: 0; }
