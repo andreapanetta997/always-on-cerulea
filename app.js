@@ -32,6 +32,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const d4 = () => 1 + Math.floor(Math.random() * 4);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Doppio tocco per le azioni che non si annullano: il primo arma il tasto (per 4 s), il secondo conferma
+function confermato(el, avviso = 'Tocca di nuovo per confermare') {
+  if (el.classList.contains('armato')) return true;
+  document.querySelectorAll('.armato').forEach((b) => b.classList.remove('armato'));
+  el.classList.add('armato');
+  toast(avviso);
+  setTimeout(() => el.classList.remove('armato'), 4000);
+  return false;
+}
 let toastT;
 function toast(msg, errore = false) {
   const t = document.getElementById('toast');
@@ -513,6 +522,8 @@ function cardEventoGiocatore(e) {
 }
 
 async function scegli(evId, i, testo) {
+  // blocca tutta la card: un secondo tocco mentre il server risponde non deve partire
+  document.querySelectorAll(`#ev-${evId} button`).forEach((b) => { b.disabled = true; });
   const ev = S.eventi.find((e) => e.id === evId);
   const opt = i != null ? ev.opzioni[i] : null;
   const eroe = mioEroe();
@@ -523,7 +534,7 @@ async function scegli(evId, i, testo) {
     strato = await lancio(n, 1100);
   }
   const { data, error } = await sb.rpc('rispondi_evento', { p_event: evId, p_scelta: i, p_testo: testo || null });
-  if (error) { strato?.remove(); chiudiDialog(); return errore(error); }
+  if (error) { strato?.remove(); chiudiDialog(); render(); return errore(error); }
   notifica(evId, 'risposta');
   dialog(`
     <h3>${esc(opt ? opt.testo : 'La tua scelta')}</h3>
@@ -600,7 +611,7 @@ function tabMappa() {
     <h2 style="margin-top:0">Mappa del mondo di superficie</h2>
     <p>${pos ? `Il gruppo si trova in <b>${pos}</b> · ${D.TERRENI[D.terrenoDi(pos)].nome}.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
     <div class="mappa"><div></div>${colonne.map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
-    ${m ? `<p class="small muted">Tocca una casella per spostare il segnaposto del gruppo.</p>
+    ${m ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
   </div>`;
 }
@@ -912,7 +923,7 @@ const azioni = {
     if (el.dataset.lista === 'NOMI') f.nome.value = pick(D.NOMI);
     else f.oggetto.value = D.OGGETTI_SPECIALI[d4() - 1].nome;
   },
-  scegli: (el) => scegli(el.dataset.ev, +el.dataset.i, document.getElementById('libero-' + el.dataset.ev)?.value?.trim()),
+  scegli: (el) => confermato(el) && scegli(el.dataset.ev, +el.dataset.i, document.getElementById('libero-' + el.dataset.ev)?.value?.trim()),
   'rispondi-libero': (el) => {
     const t = document.getElementById('libero-' + el.dataset.ev).value.trim();
     if (!t) return toast('Scrivi cosa fa il tuo eroe', true);
@@ -971,7 +982,10 @@ const azioni = {
   'togli-opzione': (el) => { S.editor.opzioni.splice(+el.dataset.i, 1); render(); },
   'aggiungi-effetto': (el) => { const [o, k] = leggiPath(el.dataset.path); o[k].push({ tipo: 'gemme', valore: '' }); render(); },
   'togli-effetto': (el) => { const [o, k] = leggiPath(el.dataset.path); o[k].splice(+el.dataset.i, 1); render(); },
-  'invia-evento': () => inviaEvento(),
+  'invia-evento': async (el) => {
+    el.disabled = true;
+    try { await inviaEvento(); } finally { el.disabled = false; }
+  },
   'elimina-evento': async (el) => {
     if (!confirm('Annullare questo evento? Il giocatore non lo vedrà più.')) return;
     const { error } = await sb.from('events').delete().eq('id', el.dataset.ev);
@@ -1039,7 +1053,7 @@ const azioni = {
   },
   posizione: async (el) => {
     const pos = el.dataset.pos || null;
-    if (pos === S.c.posizione) return;
+    if (pos === S.c.posizione || !confermato(el, pos ? `Tocca di nuovo ${pos} per spostare lì il gruppo` : 'Tocca di nuovo per togliere il segnaposto')) return;
     const { error } = await sb.from('campaigns').update({ posizione: pos }).eq('id', S.c.id);
     if (error) return errore(error);
     S.c.posizione = pos; render();
