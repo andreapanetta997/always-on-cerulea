@@ -340,3 +340,4 @@ svg.ic { height: 1em; width: auto; vertical-align: -0.12em; }
 .lago.abbocca .ombra { animation: none; translate: -50% -50%; }
 .lago.abbocca .spruzzo { opacity: 1; width: 4px; height: 4px; background: #fff; box-shadow: -10px -8px #fff, 10px -10px #fff, -16px -2px #dceeff, 16px -4px #dceeff, 0 -14px #fff, -6px -16px #dceeff, 6px -18px #fff; animation: spruzza .35s steps(3) infinite alternate; }
 @keyframes spruzza { to { translate: -50% -90%; } }
+.pronto { margin: 6px 0 0; color: #6e5200; font-weight: bold; }

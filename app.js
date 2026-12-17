@@ -120,12 +120,20 @@ async function caricaCampagne() {
       if (conta) pendenti[e.campaign_id] = (pendenti[e.campaign_id] || 0) + 1;
     }
   }
-  S.campagne = (cs || []).map((c) => ({
-    ...c,
-    ruolo: c.master_id === S.user.id ? 'master' : 'giocatore',
-    eroe: (hs || []).find((h) => h.campaign_id === c.id),
-    pendenti: pendenti[c.id] || 0,
-  }));
+  // minigioco di oggi già fatto? e la serie di ieri, per l'avviso in Home
+  const mini = hs?.length ? (await sb.from('minigiochi').select('hero_id,giorno,serie').in('hero_id', hs.map((h) => h.id)).gte('giorno', giornoRoma(1))).data || [] : [];
+  S.campagne = (cs || []).map((c) => {
+    const eroe = (hs || []).find((h) => h.campaign_id === c.id);
+    const suoi = eroe ? mini.filter((m) => m.hero_id === eroe.id) : [];
+    return {
+      ...c,
+      ruolo: c.master_id === S.user.id ? 'master' : 'giocatore',
+      eroe,
+      pendenti: pendenti[c.id] || 0,
+      minigioco: !!eroe && !suoi.some((m) => m.giorno === giornoRoma()),
+      serie: suoi.find((m) => m.giorno === giornoRoma(1))?.serie || 0,
+    };
+  });
 }
 
 async function apriCampagna(id) {
@@ -220,6 +228,7 @@ function vistaHome() {
         <h3 style="margin:0">${esc(c.name)}</h3>
         ${c.pendenti ? `<span class="stato risposto">${c.pendenti} ${c.ruolo === 'master' ? 'da risolvere' : 'nuove'}</span>` : ''}
       </div>
+      ${c.minigioco ? `<p class="small pronto">${ic('scintilla')} Minigioco del giorno pronto${c.serie ? ` · ${ic('fiamma')} non perdere la serie di ${c.serie} ${c.serie === 1 ? 'giorno' : 'giorni'}!` : ''}</p>` : ''}
       <p class="muted small">${c.ruolo === 'master' ? 'Sei il master' : `Giochi come <b>${esc(c.eroe?.name)}</b> (${esc(c.eroe?.stirpe)})`}</p>
     </div>`;
   return `
@@ -305,7 +314,8 @@ function vistaCampagna() {
   const m = isMaster();
   const daRisolvere = S.eventi.filter((e) => e.stato === 'risposto').length;
   const mio = mioEroe();
-  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length : 0;
+  // +1 sulla scheda Avventure finché il minigioco di oggi non è stato giocato
+  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma()) : 0;
   const tabs = m
     ? [['eventi', 'Eventi', daRisolvere], ['eroi', 'Eroi'], ['mappa', 'Mappa'], ['diario', 'Diario'], ['opzioni', 'Altro']]
     : [['avventure', 'Avventure', nuovi], ['scheda', 'Scheda'], ['mappa', 'Mappa'], ['dadi', 'Dadi'], ['opzioni', 'Altro']];
@@ -441,6 +451,12 @@ function tabAvventure(eroe) {
 
 // ---- Minigioco del giorno: il terreno della casella del gruppo decide il gioco (data.js TERRENI) ----
 const giornoRoma = (giorniFa = 0) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(Date.now() - giorniFa * 864e5);
+// tempo che manca alla mezzanotte di Roma, quando si riapre il minigioco
+const traQuanto = () => {
+  const [h, m] = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  const min = 24 * 60 - (h * 60 + m);
+  return min >= 60 ? `${Math.floor(min / 60)} ${min < 120 ? 'ora' : 'ore'}` : `${min} minuti`;
+};
 const RISCHIO = [15, 25, 35, 50, 70]; // % di perdere tutto a ogni colpo: uguale a esito_minigioco sul server
 const MINIGIOCHI = {
   cespugli: { nome: 'Cespugli', tipo: 'scegli', n: 6, disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
@@ -499,8 +515,8 @@ function boxMinigioco(eroe, prova = null) {
       : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`);
   }
   return `<div class="box pergamena minigioco" data-gioco="${gioco}">
-    <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">${ic('fiamma')} ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
-    <p class="small">${finita ? (prova ? 'Prova finita: nessun premio reale.' : 'Per oggi hai già tentato la sorte: torna domani!') : `${prova ? 'Prova, nessun premio reale. ' : ''}${g.invito}`}</p>
+    <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">${serie ? `${ic('fiamma')} ${serie} ${serie === 1 ? 'giorno' : 'giorni'}` : `${ic('fiamma')} nuova serie`}</span></div>
+    <p class="small">${finita ? (prova ? 'Prova finita: nessun premio reale.' : `Per oggi hai già tentato la sorte. Nuovo tentativo tra ${traQuanto()}.`) : `${prova ? 'Prova, nessun premio reale. ' : ''}${!p && serie ? `<b>Non perdere la serie di ${serie} ${serie === 1 ? 'giorno' : 'giorni'}!</b> ` : ''}${g.invito}`}</p>
     ${corpo}
     ${prova && finita ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>`}
   </div>`;
