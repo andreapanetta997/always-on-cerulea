@@ -238,14 +238,9 @@ function bannerInstalla() {
 }
 
 // ---- Creazione eroe ----
-// Contatore − valore + (comodo al tocco)
-const passo = (campo, nome, val, max) => `<div class="stat"><span class="nome">${nome}</span>
-  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="-1" data-max="${max}" aria-label="meno ${nome}">−</button>
-  <span class="val" id="val-${campo}">${val}</span><input type="hidden" name="${campo}" value="${val}">
-  <button type="button" class="icona secondario" data-act="passo" data-campo="${campo}" data-d="1" data-max="${max}" aria-label="più ${nome}">+</button></div>`;
-// Attributi: tre tasti 1·2·3; scegliere un valore già usato lo scambia, così restano sempre 3, 2 e 1
-const valoreAttributo = (campo, nome, val) => `<div class="stat" role="radiogroup" aria-label="${nome}"><span class="nome">${nome}</span><div class="scelta-num">${
-  [1, 2, 3].map((n) => `<label class="tasto-stirpe"><input type="radio" name="${campo}" value="${n}" ${n === val ? 'checked' : ''} data-act-change="valore-attributo">${n}</label>`).join('')}</div></div>`;
+// Tasti numerati (comodi al tocco). Negli attributi scegliere un valore già usato lo scambia, così restano sempre 3, 2 e 1
+const tasti = (campo, nome, val, max, azione = 'anteprima-eroe') => `<div class="stat" role="radiogroup" aria-label="${nome}"><span class="nome">${nome}</span><div class="scelta-num">${
+  Array.from({ length: max }, (_, i) => i + 1).map((n) => `<label class="tasto-stirpe"><input type="radio" name="${campo}" value="${n}" ${n === val ? 'checked' : ''} data-act-change="${azione}">${n}</label>`).join('')}</div></div>`;
 function vistaCreaEroe(codice) {
   const st = Object.keys(D.STIRPI);
   return `
@@ -259,9 +254,9 @@ function vistaCreaEroe(codice) {
     <div class="scelta-stirpe">${st.map((s, i) => `<label class="tasto-stirpe"><input type="radio" name="stirpe" value="${s}" ${i ? '' : 'checked'} data-act-change="anteprima-eroe">${s}</label>`).join('')}</div>
     <p class="small muted" id="desc-stirpe"></p>
     <label>Aspetto</label>
-    ${passo('tipo', 'Tipo', 1, 2)}${passo('corporatura', 'Corporatura', 1, 3)}
+    ${tasti('tipo', 'Tipo', 1, 2)}${tasti('corporatura', 'Corporatura', 1, 3)}
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
-    ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => valoreAttributo(k, a.nome, 3 - i)).join('')}
+    ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => tasti(k, a.nome, 3 - i, 3, 'valore-attributo')).join('')}
     <p class="small" id="anteprima-attributi"></p>
     <label>Oggetto speciale</label>
     <div class="row"><select name="oggetto" class="grow">${D.OGGETTI_SPECIALI.map((o) => `<option value="${o.nome}">${o.nome} — ${o.desc}</option>`).join('')}</select>
@@ -867,13 +862,6 @@ const azioni = {
     const { error } = await sb.from('campaigns').update({ ultima_sessione: ora }).eq('id', S.c.id);
     if (error) return errore(error);
     S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
-  },
-  passo: (el) => {
-    const f = el.form, campo = el.dataset.campo, v = +f[campo].value, nuovo = v + +el.dataset.d;
-    if (nuovo < 1 || nuovo > +el.dataset.max) return;
-    const imposta = (k, x) => { f[k].value = x; document.getElementById(`val-${k}`).textContent = x; };
-    imposta(campo, nuovo);
-    anteprimaEroe();
   },
   posizione: async (el) => {
     const pos = el.dataset.pos || null;
