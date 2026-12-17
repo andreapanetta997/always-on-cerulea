@@ -439,13 +439,13 @@ export const ZONE = {
 export const TERRENI = {
   M: { nome: 'Montagna', gioco: 'rocce' },
   R: { nome: 'Colline rocciose', gioco: 'rocce' },
-  N: { nome: 'Picchi innevati', gioco: 'rocce' },
-  D: { nome: 'Deserto', gioco: 'rocce' },
+  N: { nome: 'Picchi innevati', gioco: 'ghiaccio' },
+  D: { nome: 'Deserto', gioco: 'scava' },
   F: { nome: 'Foresta', gioco: 'cespugli' },
   G: { nome: 'Prateria', gioco: 'cespugli' },
-  P: { nome: 'Palude', gioco: 'cespugli' },
-  W: { nome: 'Lago', gioco: 'cespugli' },
-  V: { nome: 'Villaggio', gioco: 'cespugli' },
-  C: { nome: 'Città', gioco: 'cespugli' },
+  P: { nome: 'Palude', gioco: 'luci' },
+  W: { nome: 'Lago', gioco: 'pesca' },
+  V: { nome: 'Villaggio', gioco: 'oste' },
+  C: { nome: 'Città', gioco: 'oste' },
 };
 export const terrenoDi = (pos) => (pos ? ZONE[pos[0]]?.[+pos.slice(1) - 1] : null);

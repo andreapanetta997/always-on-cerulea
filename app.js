@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -430,29 +430,60 @@ function tabAvventure(eroe) {
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
 }
 
-// ---- Minigioco del giorno: cespugli o rocce secondo il terreno della casella del gruppo ----
+// ---- Minigioco del giorno: il terreno della casella del gruppo decide il gioco (data.js TERRENI) ----
 const giornoRoma = (giorniFa = 0) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(Date.now() - giorniFa * 864e5);
+const RISCHIO = [15, 25, 35, 50, 70]; // % di perdere tutto a ogni colpo: uguale a esito_minigioco sul server
 const MINIGIOCHI = {
-  cespugli: { nome: 'Cespugli', disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
-  rocce: { nome: 'Rocce', disegno: roccia, invito: 'Spacca una roccia: a volte dentro c\'è qualcosa che luccica.' },
+  cespugli: { nome: 'Cespugli', tipo: 'scegli', n: 6, disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
+  rocce: { nome: 'Rocce', tipo: 'scegli', n: 6, disegno: roccia, invito: 'Spacca una roccia: a volte dentro c\'è qualcosa che luccica.' },
+  luci: { nome: 'Luci fatue', tipo: 'scegli', n: 3, disegno: luce, invito: 'Tre luci danzano nella nebbia della palude. Seguine una…' },
+  pesca: { nome: 'Pesca', tipo: 'pesca', invito: 'Lancia la lenza e tira appena il galleggiante va sotto. Né prima, né dopo!' },
+  scava: { nome: 'Sabbie', tipo: 'rischio', verbo: 'Scava', perdita: 'Uno scorpione! Scappi a mani vuote.', invito: 'Ogni buca può nascondere una gemma… o uno scorpione. Fermati quando vuoi.' },
+  ghiaccio: { nome: 'Lastrone di ghiaccio', tipo: 'rischio', verbo: 'Colpisci', perdita: 'Il ghiaccio cede! Le gemme scivolano nel crepaccio.', invito: 'Ogni colpo stacca una gemma dal ghiaccio, ma il lastrone può cedere. Fermati quando vuoi.' },
+  oste: { nome: 'Dadi con l\'oste', tipo: 'oste', invito: 'L\'oste ti sfida: due dadi a testa, vince chi fa di più. Vittoria 2 gemme, pareggio 1.' },
+  bivacco: { nome: 'Bivacco', tipo: 'bivacco', invito: 'Siete in viaggio e vi accampate per la notte. Cosa fai prima di dormire?' },
 };
+const BIVACCO = ['🪵 Cerco legna da vendere', '🏹 Vado a caccia', '💤 Riposo'];
+// prova: nome del gioco in modalità debug (S.prove), altrimenti la partita vera di oggi
 function boxMinigioco(eroe, prova = null) {
   const t = prova ? null : D.TERRENI[D.terrenoDi(S.c.posizione)];
   const miei = prova ? [] : S.minigiochi.filter((m) => m.hero_id === eroe.id);
-  const fatto = prova ? S.prove[prova] : miei.find((m) => m.giorno === giornoRoma());
-  const gioco = prova || fatto?.gioco || t?.gioco || 'cespugli', g = MINIGIOCHI[gioco];
-  const serie = fatto ? fatto.serie : miei.find((m) => m.giorno === giornoRoma(1))?.serie || 0;
-  const vuoto = (p) => !Object.keys(p).length;
-  const caselle = Array.from({ length: 6 }, (_, i) => {
-    if (!fatto) return `<button class="mini-casella" data-act="${prova ? 'minigioco-prova' : 'minigioco'}" data-gioco="${gioco}" data-i="${i}" aria-label="${g.nome} ${i + 1}">${g.disegno()}</button>`;
-    if (i !== fatto.casella) return `<div class="mini-casella spento">${g.disegno()}</div>`;
-    return `<div class="mini-casella scelto ${S.rivela === fatto.id ? 'rivela' : ''}">${vuoto(fatto.premio) ? '<span class="small">Niente…</span>' : chipsEffetti(fatto.premio)}</div>`;
-  }).join('');
-  return `<div class="box pergamena minigioco">
+  const p = prova ? S.prove[prova] : miei.find((m) => m.giorno === giornoRoma());
+  const gioco = prova || p?.gioco || t?.gioco || 'bivacco', g = MINIGIOCHI[gioco];
+  const finita = p?.stato === 'fine';
+  const serie = p ? p.serie : miei.find((m) => m.giorno === giornoRoma(1))?.serie || 0;
+  const tasto = (mossa, testo, cls = '') => `<button class="${cls}" data-act="minigioco" data-gioco="${gioco}" data-mossa="${mossa}" ${prova ? 'data-prova="1"' : ''}>${testo}</button>`;
+  const premio = () => (Object.keys(p.premio).length ? chipsEffetti(p.premio) : '<span class="small">Niente…</span>');
+  let corpo = '';
+  if (g.tipo === 'scegli') {
+    corpo = `<div class="mini-griglia n${g.n}">${Array.from({ length: g.n }, (_, i) => {
+      if (!finita) return tasto(i, g.disegno(), 'mini-casella').replace('<button', `<button style="--i:${i}" aria-label="${g.nome} ${i + 1}"`);
+      if (i !== p.casella) return `<div class="mini-casella spento">${g.disegno()}</div>`;
+      return `<div class="mini-casella scelto ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`;
+    }).join('')}</div>`;
+  } else if (g.tipo === 'pesca') {
+    corpo = `<div class="lago ${finita ? 'fermo' : ''}">${galleggiante()}</div>${finita
+      ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
+      : `<button class="full" data-act="pesca-lancia">🎣 Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
+  } else if (g.tipo === 'rischio') {
+    const passi = p?.passi || 0, perso = finita && passi > 0 && !p.premio.gemme;
+    corpo = `<div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? '✖' : '◆') : ''}</div>`).join('')}</div>
+      ${finita ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${perso ? `<span class="small">${g.perdita}</span>` : premio()}</div>`
+        : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
+  } else if (g.tipo === 'oste') {
+    const d = p?.dati;
+    corpo = finita && d?.tu ? `<div class="dadi ${S.atterra === p.id ? 'attesa' : ''}">${[...d.tu.map((v) => `<div class="d4 top">${v}</div>`), ...d.oste.map((v) => `<div class="d4 oste">${v}</div>`)].join('')}</div>
+      <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}</div><div class="mini-esito">${premio()}</div>`
+      : tasto(0, '🎲 Accetta la sfida', 'full');
+  } else {
+    corpo = finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
+      : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`;
+  }
+  return `<div class="box pergamena minigioco" data-gioco="${gioco}">
     <div class="row spread"><div class="evento-luogo">${g.nome} ${prova ? '· DEBUG' : 'del giorno'}${t ? ` · ${t.nome}` : ''}</div><span class="small">🔥 ${serie} ${serie === 1 ? 'giorno' : 'giorni'}</span></div>
-    <p class="small">${prova ? (fatto ? 'Prova finita: nessun premio reale.' : `Prova: nessun premio reale. ${g.invito}`) : fatto ? 'Per oggi hai già tentato la sorte: torna domani!' : g.invito}</p>
-    <div class="mini-griglia">${caselle}</div>
-    ${prova && fatto ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>`}
+    <p class="small">${finita ? (prova ? 'Prova finita: nessun premio reale.' : 'Per oggi hai già tentato la sorte: torna domani!') : `${prova ? 'Prova, nessun premio reale. ' : ''}${g.invito}`}</p>
+    ${corpo}
+    ${prova && finita ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}.</p>`}
   </div>`;
 }
 
@@ -751,7 +782,7 @@ function tabDiario() {
   const risolti = S.eventi.filter((e) => e.stato === 'risolto');
   const nuovi = dal ? risolti.filter((e) => e.resolved_at > dal) : risolti;
   const vecchi = dal ? risolti.filter((e) => e.resolved_at <= dal) : [];
-  const giocate = S.minigiochi.filter((g) => !dal || g.created_at > dal);
+  const giocate = S.minigiochi.filter((g) => g.stato === 'fine' && (!dal || g.created_at > dal));
   const riga = (e) => {
     const h = eroeDi(e.hero_id);
     const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
@@ -964,29 +995,47 @@ const azioni = {
     if (error) return errore(error);
     S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
   },
-  // Debug: stesse probabilità di gioca_minigioco, ma tutto in locale
-  'minigioco-prova': async (el) => {
-    el.closest('.mini-griglia').querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    el.classList.add('scuoti');
-    await sleep(700);
-    const r = Math.random();
-    const premio = r < 0.4 ? {} : r < 0.8 ? { gemme: 1 } : r < 0.95 ? { gemme: 2 } : r < 0.99 ? { spuntini: 1 } : { chiavi: 1 };
-    S.prove[el.dataset.gioco] = { id: `prova-${el.dataset.gioco}`, casella: +el.dataset.i, premio, serie: 0 };
-    S.rivela = `prova-${el.dataset.gioco}`;
-    render();
-  },
   'minigioco-prova-reset': (el) => { delete S.prove[el.dataset.gioco]; render(); },
+  // Una mossa: sul server vero (gioca_minigioco) o, in debug, solo l'esito senza salvare (prova_minigioco)
   minigioco: async (el) => {
-    const h = mioEroe();
-    el.closest('.mini-griglia').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    if (el.classList.contains('pesca-tira')) {
+      clearTimeout(S.pescaT1); clearTimeout(S.pescaT2);
+      const ora = performance.now(), preso = ora >= S.pesca.da && ora <= S.pesca.a;
+      el.dataset.mossa = preso ? 1 : 0;
+      toast(preso ? 'Abboccato!' : ora < S.pesca.da ? 'Troppo presto: il pesce scappa!' : 'Troppo tardi: il pesce è scappato!', !preso);
+    }
+    const h = mioEroe(), gioco = el.dataset.gioco, prova = !!el.dataset.prova, mossa = +el.dataset.mossa;
+    const box = el.closest('.minigioco');
+    box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     el.classList.add('scuoti');
-    const [{ data, error }] = await Promise.all([
-      sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: el.dataset.gioco, p_casella: +el.dataset.i }), sleep(700)]);
-    if (error) { errore(error); return render(); }
-    await caricaDatiCampagna();
-    S.rivela = S.minigiochi.find((m) => m.hero_id === h.id && m.giorno === giornoRoma())?.id;
+    const oste = MINIGIOCHI[gioco].tipo === 'oste';
+    const chiamata = prova
+      ? sb.rpc('prova_minigioco', { p_gioco: gioco, p_mossa: mossa, p_passi: S.prove[gioco]?.passi || 0 })
+      : sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: gioco, p_casella: mossa });
+    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(4, 1100) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
+    if (error) { strato?.remove(); errore(error); return render(); }
+    let id = data.id;
+    if (prova) {
+      id = `prova-${gioco}`;
+      S.prove[gioco] = { id, gioco, casella: S.prove[gioco]?.casella ?? mossa, premio: data.premio, passi: data.passi, dati: data.dati, stato: data.fine ? 'fine' : 'in_corso', serie: 0 };
+    } else await caricaDatiCampagna();
+    S.rivela = id;
+    if (oste) S.atterra = id;
     render();
+    if (oste) { S.atterra = null; atterra(strato, document.querySelector(`.minigioco[data-gioco="oste"] .dadi.attesa`)?.closest('.minigioco')); }
+    if (data.perso) toast(MINIGIOCHI[gioco].perdita, true);
     if (data.bonus) toast(`🔥 ${data.serie} giorni di fila: +3 gemme bonus!`);
+  },
+  // Pesca: il galleggiante va sotto dopo 1,5–4,5 s e resta giù 0,7 s; il tiro conta solo in quella finestra
+  'pesca-lancia': (el) => {
+    const box = el.closest('.minigioco'), lago = box.querySelector('.lago'), tira = box.querySelector('.pesca-tira');
+    el.hidden = true; tira.hidden = false;
+    lago.classList.add('lanciato');
+    const attesa = 1500 + Math.random() * 3000, ora = performance.now();
+    S.pesca = { da: ora + attesa, a: ora + attesa + 700 };
+    clearTimeout(S.pescaT1); clearTimeout(S.pescaT2);
+    S.pescaT1 = setTimeout(() => lago.classList.add('abbocca'), attesa);
+    S.pescaT2 = setTimeout(() => lago.classList.remove('abbocca'), attesa + 700);
   },
   posizione: async (el) => {
     const pos = el.dataset.pos || null;

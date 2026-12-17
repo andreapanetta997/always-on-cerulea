@@ -74,6 +74,26 @@ const ROCCIA = [
 ];
 export const cespuglio = () => pixelArt(CESPUGLIO, { K, G: '#4fae4a', g: '#2f7a35', W: '#9be07a', b: '#7a4a24' }, 5, 'pix');
 export const roccia = () => pixelArt(ROCCIA, { K, S: '#9a9aa8', s: '#6e6e80', W: '#d4d4de' }, 5, 'pix');
+const LUCE = [
+  '...aaa...',
+  '..aBBBa..',
+  '.aBWWWBa.',
+  '.aBWWWBa.',
+  '..aBBBa..',
+  '...aBa...',
+  '....a....',
+];
+const GALLEGGIANTE = [
+  '...K...',
+  '..KRK..',
+  '.KRWRK.',
+  '.KRRRK.',
+  'KWWWWWK',
+  '.KWWWK.',
+  '..KKK..',
+];
+export const luce = () => pixelArt(LUCE, { a: '#3a8a8a', B: '#7af0e0', W: '#f0fff8' }, 6, 'pix');
+export const galleggiante = () => pixelArt(GALLEGGIANTE, { K, R: '#e84048', W: '#f4ead2' }, 5, 'pix galleggiante');
 export const segnaposto = () => pixelArt(SEGNAPOSTO, { K, R: '#e84048', W: '#ffd0d0' }, 3, 'pix');
 export const energia = (piena) => pixelArt(ENERGIA, piena ? { K, G: '#3ddc84', g: '#1f9a58', W: '#d8ffe8' } : { K, G: '#3a3f66', g: '#30345a', W: '#4a5080' }, 4, 'pix');
 
