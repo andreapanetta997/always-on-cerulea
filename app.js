@@ -1148,6 +1148,7 @@ const azioni = {
     if (data.perso) toast(MINIGIOCHI[gioco].perdita, true);
     if (data.bonus) toast(`🔥 ${data.serie} giorni di fila: +3 gemme bonus!`);
     if (data.gruppo) toast('Obiettivo del gruppo raggiunto: +1 chiave a testa!');
+    if (!prova && data.premio?.tesoro) sb.functions.invoke('notifica', { body: { action: 'tesoro', campaign_id: S.c.id } }).catch((e) => console.warn('notifica non inviata', e));
     if (data.riposo) toast('Ieri hai saltato, ma il riposo settimanale ha salvato la serie!');
   },
   // Pesca: il galleggiante va sotto dopo 1,5–4,5 s e resta giù 0,7 s; il tiro conta solo in quella finestra
@@ -1255,7 +1256,7 @@ const forms = {
   'aggiungi-oggetto': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { oggetti: [...h.oggetti, o] }); },
   'aggiungi-segno': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { segni: [...h.segni, o] }); },
   tesoro: async (f) => {
-    const riga = { campaign_id: S.c.id, casella: f.casella.value.trim().toUpperCase(), descrizione: f.descrizione.value.trim(), gemme: +f.gemme.value || 0, trovato_da: null, trovato_il: null };
+    const riga = { campaign_id: S.c.id, casella: f.casella.value.trim().toUpperCase(), descrizione: f.descrizione.value.trim(), gemme: +f.gemme.value || 0, trovato_da: null, trovato_il: null, avvisato: false };
     const { error } = await sb.from('tesori').upsert(riga);
     if (error) throw error;
     S.tesoro = riga; toast(`Tesoro nascosto in ${riga.casella}`); render();
