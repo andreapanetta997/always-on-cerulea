@@ -507,7 +507,9 @@ function boxMinigioco(eroe, prova = null) {
   // appena rivelato: le icone del premio schizzano fuori (oro per chiave e spuntino), il "niente" fa spallucce
   const premio = () => {
     const festa = S.rivela === p.id, pr = p.premio;
-    if (!Object.keys(pr).length) return `<span class="small ${festa ? 'sbuffo' : ''}">Niente…</span>`;
+    const raro_ = pr.curiosita ? `<span class="chip curiosita">${ic('scintilla')} Curiosità: ${esc(pr.curiosita)}!</span>` : '';
+    if (raro_) return chipsEffetti(pr) + raro_ + (festa ? `<span class="scoppio raro" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}">${ic('scintilla')}</i>`).join('')}</span>` : '');
+    if (!Object.values(pr).some((v) => v > 0)) return Object.keys(pr).length ? `<span class="${festa ? 'sbuffo' : ''}">${chipsEffetti(pr)}</span>` : `<span class="small ${festa ? 'sbuffo' : ''}">Niente…</span>`;
     const raro = pr.chiavi || pr.spuntini, icona = pr.chiavi ? 'chiave' : pr.spuntini ? 'mela' : pr.energie ? 'energia' : 'gemma';
     return chipsEffetti(pr) + (festa ? `<span class="scoppio ${raro ? 'raro' : ''}" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}">${ic(icona)}</i>`).join('')}</span>` : '');
   };
@@ -533,9 +535,14 @@ function boxMinigioco(eroe, prova = null) {
         : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
   } else if (g.tipo === 'oste') {
     const d = p?.dati;
-    corpo = finita && d?.tu ? `<div class="scena scena-oste"><div class="dadi ${S.atterra === p.id ? 'attesa' : ''}">${[...d.tu.map((v) => `<div class="d4 top">${v}</div>`), ...d.oste.map((v) => `<div class="d4 oste">${v}</div>`)].join('')}</div></div>
-      <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}</div><div class="mini-esito">${premio()}</div>`
-      : `<div class="scena scena-oste"><span class="arredo">${ic('boccale')}${ic('dado')}${ic('boccale')}</span></div>${tasto(0, `${ic('dado')} Accetta la sfida`, 'full')}`;
+    // un giro = un dado tuo e uno dell'oste; l'ultimo giro atterra dopo il lancio
+    const giri = d?.tu ? d.tu.map((v, i) => `<div class="dadi ${S.atterra === p.id && i === d.tu.length - 1 ? 'attesa' : ''}"><div class="d4 top">${v}</div><div class="d4 oste">${d.oste[i]}</div></div>`).join('') : '';
+    corpo = !d?.tu ? `<div class="scena scena-oste"><span class="arredo">${ic('boccale')}${ic('dado')}${ic('boccale')}</span></div>${tasto(0, `${ic('dado')} Accetta la sfida`, 'full')}`
+      : !finita ? `<div class="scena scena-oste"><div class="giri">${giri}</div></div>
+        <p class="small">Primo giro: tu ${d.tu[0]}, l'oste ${d.oste[0]}. Ora decidi la posta dell'ultimo dado.</p>
+        <div class="row">${tasto(0, 'Prudente: vinci o pari 1', 'secondario grow')}${tasto(1, 'Raddoppia: vinci 3, perdi 2', 'grow')}</div>`
+      : `<div class="scena scena-oste"><div class="giri">${giri}</div></div>
+        <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}${d.raddoppio ? ' · posta raddoppiata' : ''}</div><div class="mini-esito">${premio()}</div>`;
   } else {
     corpo = `<div class="scena scena-bivacco"><span class="tenda">${ic('tenda')}</span><span class="falo">${ic('fiamma')}</span><span class="luna">${ic('luna')}</span></div>` + (finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
       : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`);
@@ -631,6 +638,9 @@ function schedaEroe(h, modificabile) {
     <h3 style="margin-top:14px">Borsa ${h.borsa_grande ? 'grande' : 'piccola'} (${h.oggetti.length}/${slot})</h3>
     <div>${h.oggetti.map((o, i) => `<span class="chip ${modificabile ? 'x' : ''}" ${modificabile ? `data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere"` : ''}>${esc(o)}${modificabile ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">vuota</span>'}</div>
     ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
+    <h3 style="margin-top:14px">${ic('scintilla')} Album delle curiosità <span class="small muted">${(h.curiosita || []).length}/16</span></h3>
+    <div>${(h.curiosita || []).map((o, i) => `<span class="chip curiosita ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-curiosita" data-h="${h.id}" data-i="${i}"` : ''}>${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">Ancora vuoto: i minigiochi a volte nascondono qualcosa di raro.</span>'}</div>
+    <p class="small muted">Con 5 curiosità diverse puoi chiedere al master una ricompensa speciale.</p>
     <h3 style="margin-top:14px">Segni e indizi</h3>
     <div>${h.segni.map((o, i) => `<span class="chip segno ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-segno" data-h="${h.id}" data-i="${i}"` : ''}>✎ ${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">nessuno</span>'}</div>
     ${isMaster() ? `<form class="row" data-form="aggiungi-segno" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Nuovo segno (debito, alleato, indizio…)" class="grow" maxlength="80"><button class="mini" type="submit">+</button></form>
@@ -1007,6 +1017,8 @@ const azioni = {
     toast(`Gnam! +${n}♥ +${n}✦`);
   },
   'togli-oggetto': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere "${h.oggetti[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { oggetti: h.oggetti.filter((_, i) => i !== +el.dataset.i) }); },
+  // scambio col master: toglie la curiosità dall'album
+  'togli-curiosita': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Togliere "${h.curiosita[+el.dataset.i]}" dall'album?`)) aggiornaEroe(h.id, { curiosita: h.curiosita.filter((_, i) => i !== +el.dataset.i) }); },
   'togli-segno': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere il segno "${h.segni[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { segni: h.segni.filter((_, i) => i !== +el.dataset.i) }); },
   'dado-mod': (el) => { S.dadi.mod = Math.max(-3, Math.min(3, S.dadi.mod + +el.dataset.d)); render(); },
   tira: async (el) => {
@@ -1089,9 +1101,9 @@ const azioni = {
     el.classList.add('scuoti');
     const oste = MINIGIOCHI[gioco].tipo === 'oste';
     const chiamata = prova
-      ? sb.rpc('prova_minigioco', { p_gioco: gioco, p_mossa: mossa, p_passi: S.prove[gioco]?.passi || 0 })
+      ? sb.rpc('prova_minigioco', { p_gioco: gioco, p_mossa: mossa, p_passi: S.prove[gioco]?.passi || 0, p_dati: S.prove[gioco]?.dati || {} })
       : sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: gioco, p_casella: mossa });
-    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(4, 1100) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
+    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(2, 1100) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
     if (error) { strato?.remove(); errore(error); return render(); }
     if (pesca) {
       const preso = prova ? mossa === 1 : data.dati?.preso;
