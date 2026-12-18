@@ -190,3 +190,9 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Curiosità:** 3% a partita finita, due per gioco (16 in tutto), in `heroes.curiosita`; album nella scheda eroe, il master può toglierle per lo scambio.
 - **Tesoro della settimana:** tabella `tesori` (una riga per campagna). Il master lo nasconde dalla scheda Mappa; lo trova il primo eroe che finisce il minigioco mentre il gruppo è su quella casella. I giocatori non vedono la casella finché non è trovato.
 - **App:** codice campagna controllato subito (`controlla_codice`), benvenuto dopo la creazione dell'eroe, bozze del master salvate nel telefono, esiti del tiro a fisarmonica, barra delle schede in basso con icone pixel, stemma originale come logo e icona.
+
+## Giochi di gruppo (18/12/2026)
+
+- **Scelta della strada:** il master, dalla scheda Mappa, tocca 2 o 3 caselle e aggiunge un indizio facoltativo (`proponi_strada`). I giocatori votano da Avventure o Mappa (`vota_strada`, il voto si può cambiare). Quando hanno votato tutti il gruppo si sposta sulla più votata, pareggio a sorte; il master può chiudere prima (`chiudi_strada`). Tabelle `strade`, `voti_strada`.
+- **Bestia della settimana:** il master la evoca con nome e punti vita (`evoca_bestia`, consigliati 10 per eroe). Per 7 giorni ogni eroe attacca una volta al giorno (`attacca_bestia`): Forza = somma dei dadi; Coraggio = metà danni e +1 scudo; Intuito = dado più alto e il prossimo compagno colpisce doppio. Ogni giorno in cui qualcuno non attacca, la bestia toglie 1 cuore a tutti (uno scudo la ferma); il conto si fa al primo attacco successivo. Abbattuta: +5 gemme e +1 chiave a tutti, +5 gemme al colpo finale. Tabelle `bestie`, `colpi_bestia`.
+- Notifiche ai giocatori quando si apre una votazione o compare una bestia (Edge Function `notifica`, azione `gruppo`).

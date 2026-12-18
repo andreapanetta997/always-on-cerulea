@@ -356,3 +356,14 @@ details.esito-editor > summary { cursor: pointer; padding: 4px 0; }
 .logo .stemma { display: block; margin: 0 auto 14px; }
 .vuoto-stato svg.ic { display: block; margin: 0 auto 10px; font-size: 44px; }
 .chip.curiosita { background: #fff3c4; border-color: #c8901a; color: #6e5200; }
+
+/* strada e bestia */
+.mappa .casella.proposta { outline: 3px dashed var(--rosso); outline-offset: -2px; z-index: 2; }
+button.opzione, div.opzione { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; }
+div.opzione { padding: 10px; border: 2px solid var(--contorno); background: #fff8e6; }
+button.opzione.vota { background: #fff8e6; color: #2a2030; }
+button.opzione.vota .muted { color: #6a5a60; }
+button.opzione.vota.scelta { background: var(--oro); }
+.vita { height: 16px; border: 2px solid var(--contorno); background: #3a2a36; }
+.vita i { display: block; height: 100%; background: var(--rosso); transition: width .6s steps(8); }
+.bestia .dadi { justify-content: flex-start; }

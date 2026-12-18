@@ -85,6 +85,9 @@ async function notifica(event_id, tipo) {
   catch (e) { console.warn('notifica non inviata', e); }
 }
 
+// avvisa tutti i giocatori della campagna (solo il master può)
+const avvisaGruppo = (tipo) => sb.functions.invoke('notifica', { body: { action: 'gruppo', campaign_id: S.c.id, tipo } }).catch((e) => console.warn('notifica non inviata', e));
+
 // ---------- routing ----------
 function vai(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 window.addEventListener('hashchange', () => route());
@@ -156,24 +159,34 @@ async function apriCampagna(id) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'minigiochi', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'heroes', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'strade', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'voti_strada', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bestie', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'colpi_bestia', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
 }
 
 function chiudiCampagna() {
   if (S.canale) { sb.removeChannel(S.canale); S.canale = null; }
-  S.c = null; S.eroi = []; S.eventi = []; S.editor = null;
+  S.c = null; S.eroi = []; S.eventi = []; S.editor = null; S.stradaBozza = null;
 }
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('tesori').select('*').eq('campaign_id', id).maybeSingle(), // i giocatori lo vedono solo dopo che è stato trovato
+    sb.from('strade').select('*').eq('campaign_id', id).eq('aperta', true).maybeSingle(),
+    // shortcut: legge tutti i voti della campagna e filtra per strada aperta; con centinaia di votazioni conviene filtrare per strada_id
+    sb.from('voti_strada').select('*').eq('campaign_id', id),
+    sb.from('bestie').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    sb.from('colpi_bestia').select('*').eq('campaign_id', id).gte('giorno', giornoRoma(8)),
   ]);
   S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || []; S.tesoro = tesoro;
+  S.strada = strada; S.voti = (voti || []).filter((v) => v.strada_id === strada?.id); S.bestia = bestia; S.colpi = (colpi || []).filter((c) => c.bestia_id === bestia?.id);
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -327,7 +340,8 @@ function vistaCampagna() {
   const daRisolvere = S.eventi.filter((e) => e.stato === 'risposto').length;
   const mio = mioEroe();
   // +1 sulla scheda Avventure finché il minigioco di oggi non è stato giocato
-  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma()) : 0;
+  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma())
+    + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma())) : 0;
   const tabs = m
     ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'], ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
     : [['avventure', 'Avventure', nuovi, 'pergamena'], ['scheda', 'Scheda', 0, 'cuore'], ['mappa', 'Mappa', 0, 'mappa'], ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
@@ -459,6 +473,8 @@ function tabAvventure(eroe) {
     <p>Qui arrivano gli scenari del master: scegli cosa fa il tuo eroe e tira i dadi.</p>
     <p>Ogni giorno, qui sotto, c'è anche un minigioco che dipende da dove si trova il gruppo sulla mappa.</p></div>` : ''}
   ${bannerNotifiche()}
+  ${boxStrada(eroe)}
+  ${boxBestia(eroe)}
   ${boxMinigioco(eroe)}
   ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
   ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">${ic('pergamena')}Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
@@ -666,21 +682,91 @@ async function aggiornaEroe(id, patch) {
 function tabMappa() {
   const m = isMaster(), pos = S.c.posizione;
   const colonne = Array.from({ length: 16 }, (_, i) => i + 1);
+  const proposte = (S.stradaBozza || S.strada?.opzioni || []).map((o) => o.casella);
   const caselle = [...'ABCDEFGH'].map((r) => `<div class="int">${r}</div>${colonne.map((c) => {
-    const id = r + c, qui = id === pos, dentro = qui ? segnaposto() : '', t = D.terrenoDi(id);
+    const id = r + c, qui = id === pos, dentro = qui ? segnaposto() : '', t = D.terrenoDi(id), np = proposte.indexOf(id) + 1;
     const aria = `Casella ${id}, ${D.TERRENI[t].nome}${qui ? ', il gruppo è qui' : ''}`;
-    return m ? `<button class="casella t-${t} ${qui ? 'qui' : ''}" data-act="posizione" data-pos="${id}" aria-label="${aria}" title="${id} · ${D.TERRENI[t].nome}">${dentro}</button>`
-      : `<div class="casella t-${t} ${qui ? 'qui' : ''}" role="img" aria-label="${aria}">${dentro}</div>`;
+    return m ? `<button class="casella t-${t} ${qui ? 'qui' : ''} ${np ? 'proposta' : ''}" data-act="posizione" data-pos="${id}" aria-label="${aria}" title="${id} · ${D.TERRENI[t].nome}">${dentro}</button>`
+      : `<div class="casella t-${t} ${qui ? 'qui' : ''} ${np ? 'proposta' : ''}" role="img" aria-label="${aria}">${dentro}</div>`;
   }).join('')}`).join('');
   return `<div class="box pergamena">
     <h2 style="margin-top:0">Mappa del mondo di superficie</h2>
     <p>${pos ? `Il gruppo si trova in <b>${pos}</b> · ${D.TERRENI[D.terrenoDi(pos)].nome}.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
     <div class="mappa"><div></div>${colonne.map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
     <div class="legenda">${Object.entries(D.TERRENI).map(([k, t]) => `<span><i class="t-${k}"></i>${t.nome}</span>`).join('')}</div>
-    ${m ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
+    ${m && !S.stradaBozza ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
   </div>
+  ${boxStrada(mioEroe())}
+  ${m ? boxBestia(null) : ''}
   ${boxTesoro(m)}`;
+}
+
+// ---- Scelta della strada: il master propone 2-3 caselle, il gruppo vota; quando hanno votato tutti si sposta ----
+const nomeCasella = (c) => `<b>${c}</b> · ${D.TERRENI[D.terrenoDi(c)]?.nome || ''}`;
+function boxStrada(eroe) {
+  const s = S.strada, m = isMaster();
+  if (m && S.stradaBozza) {
+    const b = S.stradaBozza;
+    return `<div class="box pergamena strada"><h2 style="margin-top:0">${ic('mappa')} Proponi la strada</h2>
+      <p class="small">Tocca sulla mappa 2 o 3 caselle dove il gruppo potrebbe andare. Tocca di nuovo una casella per toglierla.</p>
+      <form data-form="strada" class="stack">${b.map((o, i) => `<label for="ind-${i}">${nomeCasella(o.casella)}</label>
+        <input id="ind-${i}" name="ind-${i}" data-casella="${o.casella}" maxlength="80" value="${esc(o.indizio)}" placeholder="Indizio facoltativo (es. si sente odore di fumo)">`).join('') || '<p class="muted small">Nessuna casella scelta.</p>'}
+        <div class="row"><button type="submit" class="grow" ${b.length < 2 ? 'disabled' : ''}>Fai votare i giocatori</button><button type="button" class="secondario" data-act="strada-annulla">Annulla</button></div>
+      </form></div>`;
+  }
+  if (!s) return m ? `<div class="box pergamena"><h2 style="margin-top:0">${ic('mappa')} Scelta della strada</h2>
+    <p class="small muted">Proponi 2 o 3 caselle: i giocatori votano e, quando hanno votato tutti, il gruppo si sposta sulla più votata (pareggio a sorte).</p>
+    <button class="full" data-act="strada-bozza">Proponi una strada</button></div>` : '';
+  const mio = eroe && S.voti.find((v) => v.hero_id === eroe.id);
+  const chi = (c) => S.voti.filter((v) => v.casella === c).map((v) => esc(eroeDi(v.hero_id)?.name || '?')).join(', ');
+  return `<div class="box pergamena strada"><h2 style="margin-top:0">${ic('mappa')} Dove va il gruppo?</h2>
+    <div class="stack">${s.opzioni.map((o) => {
+      const dentro = `<span>${nomeCasella(o.casella)}</span>${o.indizio ? `<span class="small">«${esc(o.indizio)}»</span>` : ''}<span class="small muted">${chi(o.casella) || 'nessun voto'}</span>`;
+      return eroe ? `<button class="opzione vota ${mio?.casella === o.casella ? 'scelta' : ''}" data-act="vota-strada" data-casella="${o.casella}" ${mio?.casella === o.casella ? 'aria-pressed="true"' : ''}>${dentro}</button>`
+        : `<div class="opzione">${dentro}</div>`;
+    }).join('')}</div>
+    <p class="small">Hanno votato <b>${S.voti.length}/${S.eroi.length}</b>. ${eroe ? (mio ? 'Puoi cambiare voto finché non votano tutti.' : 'Tocca la strada che preferisci.') : 'Quando votano tutti il gruppo si sposta da solo.'}</p>
+    ${m ? '<button class="secondario full" data-act="chiudi-strada">Chiudi il voto ora</button>' : ''}</div>`;
+}
+
+// ---- Bestia della settimana: ogni eroe la attacca una volta al giorno; se qualcuno salta un giorno contrattacca tutti ----
+const fineBestia = (b) => new Date(Date.parse(b.inizio) + 6 * 864e5).toISOString().slice(0, 10);
+const bestiaViva = () => S.bestia?.stato === 'viva' && giornoRoma() <= fineBestia(S.bestia);
+const ATTACCHI = {
+  forza: 'somma di tutti i dadi',
+  coraggio: 'metà danni, +1 scudo al gruppo contro il contrattacco',
+  intuito: 'il dado più alto, e il prossimo compagno colpisce doppio',
+};
+function boxBestia(eroe) {
+  const b = S.bestia, m = isMaster(), oggi = giornoRoma();
+  const evoca = m ? `<form data-form="bestia" class="stack" style="margin-top:10px">
+      <div class="row"><input name="nome" placeholder="Nome (es. Lupo grigio)" maxlength="40" required class="grow" aria-label="Nome della bestia">
+      <input name="pv" type="number" min="5" max="500" value="${10 * Math.max(1, S.eroi.length)}" aria-label="Punti vita" style="width:5em"> <span class="small">PV</span></div>
+      <button type="submit">${b && bestiaViva() ? 'Sostituisci con una nuova bestia' : 'Fai comparire la bestia'}</button>
+    </form>` : '';
+  if (!b || (!bestiaViva() && b.inizio < giornoRoma(7))) return m ? `<div class="box pergamena"><h2 style="margin-top:0">${ic('fiamma')} Bestia della settimana</h2>
+    <p class="small muted">Per 7 giorni ogni eroe la attacca una volta al giorno con Forza, Coraggio o Intuito. Se la abbattono: +5 gemme e +1 chiave a tutti, +5 gemme a chi dà il colpo finale. Ogni giorno in cui qualcuno non attacca, la bestia toglie 1 cuore a tutti (uno scudo la ferma).</p>${evoca}</div>` : '';
+  const viva = bestiaViva(), colpiOggi = S.colpi.filter((c) => c.giorno === oggi);
+  const mio = eroe && colpiOggi.find((c) => c.hero_id === eroe.id);
+  const nome = (id) => esc(eroeDi(id)?.name || 'un eroe');
+  const stato = b.stato === 'sconfitta' ? `<div class="verdetto successo">Abbattuta! Colpo finale di ${nome(b.finale)}.</div><p class="small">Bottino: +5 gemme e +1 chiave a tutti, +5 gemme in più a ${nome(b.finale)}.</p>`
+    : !viva ? `<div class="verdetto fallimento">${esc(b.nome)} è fuggita.</div>` : '';
+  const attacca = viva && eroe && !mio ? `<div class="stack">${Object.entries(ATTACCHI).map(([k, d]) => `<button class="opzione" data-act="attacca" data-attr="${k}">
+      <span><b>${D.ATTRIBUTI[k].nome}</b> · ${Math.max(1, eroe[k])} ${ic('dado')}</span><span class="small">${d}</span></button>`).join('')}</div>` : '';
+  const fatto = mio ? `<div class="dadi ${S.atterra === 'bestia' ? 'attesa' : ''}">${mio.dadi.map((v) => `<div class="d4 top">${v}</div>`).join('')}</div>
+    <div class="verdetto">${mio.danno} ${mio.danno === 1 ? 'danno' : 'danni'} con ${D.ATTRIBUTI[mio.attributo].nome}</div><p class="small muted">Torna domani per il prossimo attacco.</p>` : '';
+  return `<div class="box pergamena bestia"><h2 style="margin-top:0">${ic('fiamma')} ${esc(b.nome)}</h2>
+    <div class="vita" role="meter" aria-label="Punti vita" aria-valuemin="0" aria-valuemax="${b.pv_max}" aria-valuenow="${b.pv}"><i style="width:${Math.round(100 * b.pv / b.pv_max)}%"></i></div>
+    <p class="small">${b.pv}/${b.pv_max} punti vita${viva ? ` · fugge dopo il ${fineBestia(b).split('-').reverse().slice(0, 2).join('/')}` : ''}</p>
+    ${stato}
+    ${viva ? `<p class="small">Oggi hanno attaccato <b>${colpiOggi.length}/${S.eroi.length}</b>${colpiOggi.length ? `: ${colpiOggi.map((c) => nome(c.hero_id)).join(', ')}` : ''}.
+      ${b.scudi ? `Il gruppo ha ${b.scudi} ${b.scudi === 1 ? 'scudo' : 'scudi'}.` : ''}
+      ${b.debole ? `${nome(b.debole)} ha trovato il punto debole: il prossimo compagno colpisce doppio.` : ''}</p>
+      <p class="small muted">Se a fine giornata qualcuno non ha attaccato, la bestia toglie 1 cuore a tutti (uno scudo la ferma).</p>` : ''}
+    ${fatto}${attacca}
+    ${S.colpi.length ? `<details><summary class="small">Diario della battaglia</summary>${S.colpi.slice().sort((a, c) => (a.giorno < c.giorno ? 1 : -1)).map((c) => `<p class="small">${c.giorno.slice(8)}/${c.giorno.slice(5, 7)} · ${nome(c.hero_id)} · ${D.ATTRIBUTI[c.attributo].nome} [${c.dadi.join(' ')}] → ${c.danno}</p>`).join('')}</details>` : ''}
+    ${evoca}</div>`;
 }
 
 // Tesoro della settimana: il master lo nasconde in una casella, lo trova chi finisce il minigioco mentre il gruppo è lì
@@ -1172,11 +1258,44 @@ const azioni = {
   },
   posizione: async (el) => {
     const pos = el.dataset.pos || null;
+    if (S.stradaBozza && pos) { // proposta della strada: la casella entra o esce dalla lista, gli indizi già scritti restano
+      document.querySelectorAll('input[data-casella]').forEach((i) => { const o = S.stradaBozza.find((x) => x.casella === i.dataset.casella); if (o) o.indizio = i.value; });
+      const b = S.stradaBozza, i = b.findIndex((o) => o.casella === pos);
+      if (i >= 0) b.splice(i, 1); else if (b.length < 3) b.push({ casella: pos, indizio: '' }); else return toast('Al massimo 3 strade', true);
+      return render();
+    }
     if (pos === S.c.posizione || !confermato(el, pos ? `Tocca di nuovo ${pos} per spostare lì il gruppo` : 'Tocca di nuovo per togliere il segnaposto')) return;
     const { error } = await sb.from('campaigns').update({ posizione: pos }).eq('id', S.c.id);
     if (error) return errore(error);
     S.c.posizione = pos; render();
     toast(pos ? `Il gruppo ora è in ${pos}` : 'Segnaposto tolto');
+  },
+  'strada-bozza': () => { S.stradaBozza = []; render(); document.querySelector('.mappa')?.scrollIntoView({ behavior: 'smooth' }); },
+  'strada-annulla': () => { S.stradaBozza = null; render(); },
+  'vota-strada': async (el) => {
+    el.closest('.box').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const { data, error } = await sb.rpc('vota_strada', { p_strada: S.strada.id, p_hero: mioEroe().id, p_casella: el.dataset.casella });
+    if (error) { errore(error); return render(); }
+    await caricaDatiCampagna(); render();
+    toast(data.scelta ? `Hanno votato tutti: il gruppo va in ${data.scelta}!` : `Voto registrato (${data.voti}/${data.eroi})`);
+  },
+  'chiudi-strada': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per chiudere il voto e spostare il gruppo')) return;
+    const { data, error } = await sb.rpc('chiudi_strada', { p_strada: S.strada.id });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render(); toast(`Il gruppo va in ${data}`);
+  },
+  attacca: async (el) => {
+    const h = mioEroe(), attr = el.dataset.attr;
+    el.closest('.box').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const [{ data, error }, strato] = await Promise.all([sb.rpc('attacca_bestia', { p_hero: h.id, p_attributo: attr }), lancio(Math.max(1, h[attr]), 1100)]);
+    if (error) { strato.remove(); errore(error); await caricaDatiCampagna(); return render(); }
+    await caricaDatiCampagna();
+    S.atterra = 'bestia'; render(); S.atterra = null;
+    atterra(strato, document.querySelector('.bestia'));
+    if (data.doppio) toast('Punto debole! Danno raddoppiato');
+    if (data.sconfitta) toast('Bestia abbattuta! +10 gemme e +1 chiave per te');
+    else if (data.scudo) toast('+1 scudo per il gruppo');
   },
   'elimina-campagna': async (el) => {
     const nome = S.c.name;
@@ -1255,6 +1374,21 @@ const forms = {
   },
   'aggiungi-oggetto': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { oggetti: [...h.oggetti, o] }); },
   'aggiungi-segno': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { segni: [...h.segni, o] }); },
+  strada: async (f) => {
+    const opzioni = [...f.querySelectorAll('input[data-casella]')].map((i) => ({ casella: i.dataset.casella, indizio: i.value.trim() }));
+    const { error } = await sb.rpc('proponi_strada', { p_campaign: S.c.id, p_opzioni: opzioni });
+    if (error) throw error;
+    S.stradaBozza = null; await caricaDatiCampagna(); render(); toast('Votazione aperta');
+    avvisaGruppo('strada');
+  },
+  bestia: async (f) => {
+    const nome = f.nome.value.trim(), pv = +f.pv.value;
+    if (bestiaViva() && !confirm(`${S.bestia.nome} fuggirà e arriverà ${nome}. Continuare?`)) return;
+    const { error } = await sb.rpc('evoca_bestia', { p_campaign: S.c.id, p_nome: nome, p_pv: pv });
+    if (error) throw error;
+    await caricaDatiCampagna(); render(); toast(`${nome} è comparsa!`);
+    avvisaGruppo('bestia');
+  },
   tesoro: async (f) => {
     const riga = { campaign_id: S.c.id, casella: f.casella.value.trim().toUpperCase(), descrizione: f.descrizione.value.trim(), gemme: +f.gemme.value || 0, trovato_da: null, trovato_il: null, avvisato: false };
     const { error } = await sb.from('tesori').upsert(riga);
