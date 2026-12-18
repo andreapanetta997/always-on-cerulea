@@ -1294,7 +1294,10 @@ const azioni = {
     S.atterra = 'bestia'; render(); S.atterra = null;
     atterra(strato, document.querySelector('.bestia'));
     if (data.doppio) toast('Punto debole! Danno raddoppiato');
-    if (data.sconfitta) toast('Bestia abbattuta! +10 gemme e +1 chiave per te');
+    if (data.sconfitta) {
+      toast('Bestia abbattuta! +10 gemme e +1 chiave per te');
+      sb.functions.invoke('notifica', { body: { action: 'bestia_abbattuta', bestia_id: S.bestia.id } }).catch((e) => console.warn('notifica non inviata', e));
+    }
     else if (data.scudo) toast('+1 scudo per il gruppo');
   },
   'elimina-campagna': async (el) => {
