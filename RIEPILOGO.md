@@ -171,7 +171,7 @@ Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, p
   | Cespugli, rocce, luci | niente 28%, 1 gemma 45%, 2 gemme 21%, spuntino 5%, chiave 1% | 0,95 |
   | Pesca (preso in tempo) | niente 18%, 1 gemma 47%, 2 gemme 25%, spuntino 8%, chiave 2% | 1,1 |
   | Sabbie, ghiaccio | rischio a ogni colpo 20, 35, 45, 55, 65%; conviene fermarsi a 2 | 1,04 |
-  | Oste | 2d4 contro 2d4: vittoria 2 gemme, pareggio 1 | 1,0 |
+  | Oste | due giri da un dado a testa; dopo il primo: prudente (vinci o pari 1) o raddoppia (vinci 3, pari 0, perdi 2) | 1,0 |
   | Bivacco | legna: 1 gemma 50%, 2 gemme 20% · caccia: spuntino 40%, pasto 15% · riposo: +1 energia 70%, +2 energie 20% | 0,9 · 0,85 · 0,55 |
 
   Ogni 7 giorni di fila si aggiungono +3 gemme. Le probabilità stanno in `esito_minigioco` sul server; il rischio va tenuto uguale a `RISCHIO` in `app.js`.
@@ -181,3 +181,12 @@ Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, p
 
 ### Dati reali da non toccare
 Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo).
+
+## Aggiornamento 18/12/2026
+
+- **Pesca giudicata dal server:** `gioca_minigioco` con casella 2 = lancio; il server sceglie quando abbocca e accetta il tiro solo in quella finestra (-150/+500 ms).
+- **Serie:** un giorno saltato ogni 7 non la spezza (`minigiochi.riposo`). Promemoria serale alle 18:00 UTC (pg_cron → Edge Function `notifica`, azione `promemoria`, segreto `cron_secret` in `app_secrets`).
+- **Obiettivo di gruppo:** se tutti gli eroi della campagna fanno 5 partite da lunedì, +1 chiave a testa (tabella `obiettivi_gruppo`).
+- **Curiosità:** 3% a partita finita, due per gioco (16 in tutto), in `heroes.curiosita`; album nella scheda eroe, il master può toglierle per lo scambio.
+- **Tesoro della settimana:** tabella `tesori` (una riga per campagna). Il master lo nasconde dalla scheda Mappa; lo trova il primo eroe che finisce il minigioco mentre il gruppo è su quella casella. I giocatori non vedono la casella finché non è trovato.
+- **App:** codice campagna controllato subito (`controlla_codice`), benvenuto dopo la creazione dell'eroe, bozze del master salvate nel telefono, esiti del tiro a fisarmonica, barra delle schede in basso con icone pixel, stemma originale come logo e icona.

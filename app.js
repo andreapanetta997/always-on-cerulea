@@ -167,12 +167,13 @@ function chiudiCampagna() {
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }, { data: minigiochi }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
+    sb.from('tesori').select('*').eq('campaign_id', id).maybeSingle(), // i giocatori lo vedono solo dopo che è stato trovato
   ]);
-  S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || [];
+  S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || []; S.tesoro = tesoro;
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -507,7 +508,8 @@ function boxMinigioco(eroe, prova = null) {
   // appena rivelato: le icone del premio schizzano fuori (oro per chiave e spuntino), il "niente" fa spallucce
   const premio = () => {
     const festa = S.rivela === p.id, pr = p.premio;
-    const raro_ = pr.curiosita ? `<span class="chip curiosita">${ic('scintilla')} Curiosità: ${esc(pr.curiosita)}!</span>` : '';
+    const raro_ = (pr.tesoro ? `<span class="chip curiosita">${ic('chiave')} Tesoro trovato: ${esc(pr.tesoro)}${pr.tesoro_gemme ? ` (+${pr.tesoro_gemme} gemme)` : ''}!</span>` : '')
+      + (pr.curiosita ? `<span class="chip curiosita">${ic('scintilla')} Curiosità: ${esc(pr.curiosita)}!</span>` : '');
     if (raro_) return chipsEffetti(pr) + raro_ + (festa ? `<span class="scoppio raro" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}">${ic('scintilla')}</i>`).join('')}</span>` : '');
     if (!Object.values(pr).some((v) => v > 0)) return Object.keys(pr).length ? `<span class="${festa ? 'sbuffo' : ''}">${chipsEffetti(pr)}</span>` : `<span class="small ${festa ? 'sbuffo' : ''}">Niente…</span>`;
     const raro = pr.chiavi || pr.spuntini, icona = pr.chiavi ? 'chiave' : pr.spuntini ? 'mela' : pr.energie ? 'energia' : 'gemma';
@@ -677,6 +679,25 @@ function tabMappa() {
     <div class="legenda">${Object.entries(D.TERRENI).map(([k, t]) => `<span><i class="t-${k}"></i>${t.nome}</span>`).join('')}</div>
     ${m ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
+  </div>
+  ${boxTesoro(m)}`;
+}
+
+// Tesoro della settimana: il master lo nasconde in una casella, lo trova chi finisce il minigioco mentre il gruppo è lì
+function boxTesoro(m) {
+  const t = S.tesoro, chi = t?.trovato_da && S.eroi.find((h) => h.id === t.trovato_da)?.name;
+  if (!m) return t?.trovato_da ? `<div class="box pergamena small">${ic('chiave')} Il tesoro <b>${esc(t.descrizione)}</b> è stato trovato da <b>${esc(chi || 'un eroe')}</b>.</div>` : '';
+  return `<div class="box pergamena">
+    <h2 style="margin-top:0">${ic('chiave')} Tesoro della settimana</h2>
+    ${t ? `<p>${t.trovato_da ? `Trovato da <b>${esc(chi || 'un eroe')}</b>: ` : `Nascosto in <b>${t.casella}</b>: `}${esc(t.descrizione)}${t.gemme ? ` (+${t.gemme} gemme)` : ''}.</p>` : ''}
+    <p class="small muted">Lo trova il primo eroe che finisce il minigioco del giorno mentre il gruppo è su quella casella. Va nei suoi oggetti: poi tocca a te raccontare cosa sblocca.</p>
+    <form data-form="tesoro" class="stack">
+      <div class="row"><input name="casella" placeholder="Casella (es. B7)" maxlength="3" required pattern="[A-Ha-h]([1-9]|1[0-6])" style="width:7em;text-transform:uppercase">
+      <input name="gemme" type="number" min="0" max="50" value="0" aria-label="Gemme in più" style="width:5em"> <span class="small">gemme</span></div>
+      <input name="descrizione" placeholder="Cosa trova (es. Mappa del faro)" maxlength="80" required aria-label="Cosa trova">
+      <button type="submit">${t ? 'Nascondi un nuovo tesoro' : 'Nascondi il tesoro'}</button>
+    </form>
+    ${t && !t.trovato_da ? '<button class="secondario full" data-act="togli-tesoro" style="margin-top:8px">Togli il tesoro</button>' : ''}
   </div>`;
 }
 
@@ -1019,6 +1040,12 @@ const azioni = {
   'togli-oggetto': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere "${h.oggetti[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { oggetti: h.oggetti.filter((_, i) => i !== +el.dataset.i) }); },
   // scambio col master: toglie la curiosità dall'album
   'togli-curiosita': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Togliere "${h.curiosita[+el.dataset.i]}" dall'album?`)) aggiornaEroe(h.id, { curiosita: h.curiosita.filter((_, i) => i !== +el.dataset.i) }); },
+  'togli-tesoro': async () => {
+    if (!confirm('Togliere il tesoro nascosto?')) return;
+    const { error } = await sb.from('tesori').delete().eq('campaign_id', S.c.id);
+    if (error) return errore(error);
+    S.tesoro = null; render();
+  },
   'togli-segno': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere il segno "${h.segni[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { segni: h.segni.filter((_, i) => i !== +el.dataset.i) }); },
   'dado-mod': (el) => { S.dadi.mod = Math.max(-3, Math.min(3, S.dadi.mod + +el.dataset.d)); render(); },
   tira: async (el) => {
@@ -1227,6 +1254,12 @@ const forms = {
   },
   'aggiungi-oggetto': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { oggetti: [...h.oggetti, o] }); },
   'aggiungi-segno': (f) => { const h = eroeDi(f.dataset.h), o = f.o.value.trim(); if (o) aggiornaEroe(h.id, { segni: [...h.segni, o] }); },
+  tesoro: async (f) => {
+    const riga = { campaign_id: S.c.id, casella: f.casella.value.trim().toUpperCase(), descrizione: f.descrizione.value.trim(), gemme: +f.gemme.value || 0, trovato_da: null, trovato_il: null };
+    const { error } = await sb.from('tesori').upsert(riga);
+    if (error) throw error;
+    S.tesoro = riga; toast(`Tesoro nascosto in ${riga.casella}`); render();
+  },
   profilo: async (f) => {
     const { error } = await sb.from('profiles').update({ display_name: f.nome.value.trim() }).eq('id', S.user.id);
     if (error) throw error;
