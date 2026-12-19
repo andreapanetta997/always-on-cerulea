@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -761,6 +761,7 @@ function boxBestia(eroe) {
   const fatto = mio ? `<div class="dadi ${S.atterra === 'bestia' ? 'attesa' : ''}">${mio.dadi.map((v) => `<div class="d4 top">${v}</div>`).join('')}</div>
     <div class="verdetto">${mio.danno} ${mio.danno === 1 ? 'danno' : 'danni'} con ${D.ATTRIBUTI[mio.attributo].nome}</div><p class="small muted">Torna domani per il prossimo attacco.</p>` : '';
   return `<div class="box pergamena bestia"><h2 style="margin-top:0">${ic('fiamma')} ${esc(b.nome)}</h2>
+    <div class="ritratto-box ${b.stato === 'sconfitta' ? 'abbattuta' : !viva ? 'fuggita' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome, b.id, b.stato === 'sconfitta')}</div>
     <div class="vita" role="meter" aria-label="Punti vita" aria-valuemin="0" aria-valuemax="${b.pv_max}" aria-valuenow="${b.pv}"><i style="width:${Math.round(100 * b.pv / b.pv_max)}%"></i></div>
     <p class="small">${b.pv}/${b.pv_max} punti vita${viva ? ` · fugge dopo il ${fineBestia(b).split('-').reverse().slice(0, 2).join('/')}` : ''}</p>
     ${stato}
@@ -1302,7 +1303,7 @@ const azioni = {
     if (error) { strato.remove(); errore(error); await caricaDatiCampagna(); return render(); }
     await caricaDatiCampagna();
     S.atterra = 'bestia'; render(); S.atterra = null;
-    atterra(strato, document.querySelector('.bestia'));
+    atterra(strato, document.querySelector('.bestia')).then(() => document.querySelector('.ritratto-box')?.classList.add('colpita'));
     if (data.doppio) toast('Punto debole! Danno raddoppiato');
     if (data.sconfitta) {
       toast('Bestia abbattuta! +10 gemme e +1 chiave per te');
