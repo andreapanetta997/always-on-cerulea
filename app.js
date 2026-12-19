@@ -476,6 +476,10 @@ function tabAvventure(eroe) {
   ${boxStrada(eroe)}
   ${boxBestia(eroe)}
   ${boxMinigioco(eroe)}
+  ${debug() ? `<div class="box pergamena"><h2 style="margin-top:0">Giochi di gruppo · DEBUG</h2>
+    <p class="small">Fa le mosse del master e il passare dei giorni. Dati veri della campagna: niente notifiche.</p>
+    <div class="stack">${[['strada', 'Proponi 3 strade a caso'], ['chiudi', 'Chiudi il voto'], ['bestia', 'Fai comparire una bestia (12 PV)'], ['giorno', 'Fai passare un giorno (puoi riattaccare)']]
+      .map(([a, t]) => `<button class="secondario" data-act="debug-gruppo" data-azione="${a}">${t}</button>`).join('')}</div></div>` : ''}
   ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
   ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">${ic('pergamena')}Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
@@ -1269,6 +1273,12 @@ const azioni = {
     if (error) return errore(error);
     S.c.posizione = pos; render();
     toast(pos ? `Il gruppo ora è in ${pos}` : 'Segnaposto tolto');
+  },
+  'debug-gruppo': async (el) => {
+    const { data, error } = await sb.rpc('debug_gruppo', { p_campaign: S.c.id, p_azione: el.dataset.azione });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render();
+    toast(data.scelta ? `Il gruppo va in ${data.scelta}` : 'Fatto');
   },
   'strada-bozza': () => { S.stradaBozza = []; render(); document.querySelector('.mappa')?.scrollIntoView({ behavior: 'smooth' }); },
   'strada-annulla': () => { S.stradaBozza = null; render(); },
