@@ -196,3 +196,13 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Scelta della strada:** il master, dalla scheda Mappa, tocca 2 o 3 caselle e aggiunge un indizio facoltativo (`proponi_strada`). I giocatori votano da Avventure o Mappa (`vota_strada`, il voto si può cambiare). Quando hanno votato tutti il gruppo si sposta sulla più votata, pareggio a sorte; il master può chiudere prima (`chiudi_strada`). Tabelle `strade`, `voti_strada`.
 - **Bestia della settimana:** il master la evoca con nome e punti vita (`evoca_bestia`, consigliati 10 per eroe). Per 7 giorni ogni eroe attacca una volta al giorno (`attacca_bestia`): Forza = somma dei dadi; Coraggio = metà danni e +1 scudo; Intuito = dado più alto e il prossimo compagno colpisce doppio. Ogni giorno in cui qualcuno non attacca, la bestia toglie 1 cuore a tutti (uno scudo la ferma); il conto si fa al primo attacco successivo. Abbattuta: +5 gemme e +1 chiave a tutti, +5 gemme al colpo finale. Tabelle `bestie`, `colpi_bestia`.
 - Notifiche ai giocatori quando si apre una votazione o compare una bestia (Edge Function `notifica`, azione `gruppo`).
+
+## Bottega, prima parte (20/12/2026)
+
+- **Il master la apre** dalla scheda Mappa (`apri_bottega`, 1–7 giorni, ora di Roma) come **mercante ambulante** (in viaggio) o **bottega di città** (villaggio o città), e può chiuderla prima (`chiudi_bottega`). I giocatori ricevono una notifica (Edge Function `notifica`, azione `gruppo`, tipo `bottega`).
+- **Merce base del manuale** (pag. 13): spuntino 5, pasto 10, bomba 5 gemme. Listino in `data.js` (`LISTINO`) e uguale sul server in `_listino()`: il prezzo vero lo decide il server.
+- **Compra:** `compra(eroe, articolo, quanti)` controlla bottega aperta, gemme e posto in borsa, poi applica gli effetti con `applica_effetti`. Doppio tocco sul prezzo per confermare.
+- **Bombe:** nuovo contatore `heroes.bombe`, anche come effetto degli scenari. Tutte insieme occupano 1 slot della borsa (la sacca).
+- **Dove si vede:** scheda Bottega per i giocatori solo mentre è aperta, avviso in Avventure, acquisti nel Diario del master (tabella `acquisti`).
+- **Da fare (seconda parte):** vetrina della bottega di città (1D+1 articoli dal listino di pag. 28), bottiglie e pozioni, vendita, poi extra dell'app, collezionista, saldi e articoli del master. Design completo nel Claude Doc "Negozio delle gemme: bozza di design".
+- **Migrazione:** `supabase/migrations/20261220_bottega.sql`, da eseguire una volta nell'SQL editor prima di pubblicare l'app.

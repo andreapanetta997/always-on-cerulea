@@ -163,6 +163,8 @@ async function apriCampagna(id) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'voti_strada', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bestie', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'colpi_bestia', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'botteghe', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'acquisti', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
 }
@@ -174,7 +176,7 @@ function chiudiCampagna() {
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
@@ -184,9 +186,12 @@ async function caricaDatiCampagna() {
     sb.from('voti_strada').select('*').eq('campaign_id', id),
     sb.from('bestie').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     sb.from('colpi_bestia').select('*').eq('campaign_id', id).gte('giorno', giornoRoma(8)),
+    sb.from('botteghe').select('*').eq('campaign_id', id).maybeSingle(),
+    sb.from('acquisti').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(200),
   ]);
   S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || []; S.tesoro = tesoro;
   S.strada = strada; S.voti = (voti || []).filter((v) => v.strada_id === strada?.id); S.bestia = bestia; S.colpi = (colpi || []).filter((c) => c.bestia_id === bestia?.id);
+  S.bottega = bottega; S.acquisti = acquisti || [];
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -344,14 +349,16 @@ function vistaCampagna() {
     + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma())) : 0;
   const tabs = m
     ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'], ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
-    : [['avventure', 'Avventure', nuovi, 'pergamena'], ['scheda', 'Scheda', 0, 'cuore'], ['mappa', 'Mappa', 0, 'mappa'], ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
+    : [['avventure', 'Avventure', nuovi, 'pergamena'], ['scheda', 'Scheda', 0, 'cuore'], ['mappa', 'Mappa', 0, 'mappa'],
+      // la scheda Bottega c'è solo mentre il master la tiene aperta
+      ...(bottegaAperta() || S.tab === 'bottega' ? [['bottega', 'Bottega', 0, 'bottega']] : []), ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
   let corpo = '';
   if (S.tab === 'mappa') corpo = tabMappa();
   else if (m) {
     corpo = S.tab === 'eroi' ? tabEroiMaster() : S.tab === 'diario' ? tabDiario() : S.tab === 'opzioni' ? tabOpzioni() : tabEventiMaster();
   } else {
     if (!mio) corpo = `<div class="box vuoto-stato">${ic('elmo')}Non hai un eroe in questa campagna.</div>`;
-    else corpo = S.tab === 'scheda' ? schedaEroe(mio, true) : S.tab === 'dadi' ? tabDadi(mio) : S.tab === 'opzioni' ? tabOpzioni() : tabAvventure(mio);
+    else corpo = S.tab === 'scheda' ? schedaEroe(mio, true) : S.tab === 'bottega' ? tabBottega(mio) : S.tab === 'dadi' ? tabDadi(mio) : S.tab === 'opzioni' ? tabOpzioni() : tabAvventure(mio);
   }
   return `
   ${barra(S.c.name, '#/')}
@@ -475,6 +482,8 @@ function tabAvventure(eroe) {
   ${bannerNotifiche()}
   ${boxStrada(eroe)}
   ${boxBestia(eroe)}
+  ${bottegaAperta() ? `<div class="box pergamena row spread"><span>${ic('bottega')} <b>${D.BOTTEGHE[S.bottega.tipo].arrivo}</b>: resta fino al ${dataBreve(S.bottega.chiude)}.</span>
+    <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/bottega">Entra</button></div>` : ''}
   ${boxMinigioco(eroe)}
   ${debug() ? `<div class="box pergamena"><h2 style="margin-top:0">Giochi di gruppo · DEBUG</h2>
     <p class="small">Fa le mosse del master e il passare dei giorni. Dati veri della campagna: niente notifiche.</p>
@@ -632,7 +641,7 @@ async function scegli(evId, i, testo) {
 
 // ---- Scheda eroe (giocatore e master) ----
 function schedaEroe(h, modificabile) {
-  const slot = h.borsa_grande ? 8 : 4;
+  const slot = h.borsa_grande ? 8 : 4, usati = slotUsati(h);
   const pips = (n, max, icona) => Array.from({ length: max }, (_, i) => icona(i < n)).join('');
   const ctl = (campo, nome, val, edit = modificabile) => {
     const aria = esc(nome.replace(/<[^>]+>/g, '').replace(/\(.*\)/, '').trim());
@@ -655,10 +664,11 @@ function schedaEroe(h, modificabile) {
     ${ctl('chiavi', `${ic('chiave')} Chiavi`, h.chiavi)}
     ${ctl('spuntini', `${ic('mela')} Spuntini <span class="muted small">(+1♥ +1✦)</span>`, h.spuntini)}
     ${ctl('pasti', `${ic('carne')} Pasti <span class="muted small">(+3♥ +3✦)</span>`, h.pasti)}
+    ${ctl('bombe', `${ic('bomba')} Bombe`, h.bombe ?? 0)}
     ${ctl('frammenti', `${ic('frammento')} Frammenti della Trinità`, h.frammenti, isMaster())}
     ${isMaster() ? ctl('cuori_max', `${ic('cuore_max')} Cuori massimi`, h.cuori_max) + ctl('energie_max', `${ic('energia_max')} Energie massime`, h.energie_max) : ''}
-    <h3 style="margin-top:14px">Borsa ${h.borsa_grande ? 'grande' : 'piccola'} (${h.oggetti.length}/${slot})</h3>
-    <div>${h.oggetti.map((o, i) => `<span class="chip ${modificabile ? 'x' : ''}" ${modificabile ? `data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere"` : ''}>${esc(o)}${modificabile ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">vuota</span>'}</div>
+    <h3 style="margin-top:14px">Borsa ${h.borsa_grande ? 'grande' : 'piccola'} (${usati}/${slot})</h3>
+    <div>${h.bombe ? `<span class="chip">${ic('bomba')} Sacca di bombe (${h.bombe})</span>` : ''}${h.oggetti.map((o, i) => `<span class="chip ${modificabile ? 'x' : ''}" ${modificabile ? `data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere"` : ''}>${esc(o)}${modificabile ? ' ✕' : ''}</span>`).join('') || (h.bombe ? '' : '<span class="muted small">vuota</span>')}</div>
     ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
     <h3 style="margin-top:14px">${ic('scintilla')} Album delle curiosità <span class="small muted">${(h.curiosita || []).length}/16</span></h3>
     <div>${(h.curiosita || []).map((o, i) => `<span class="chip curiosita ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-curiosita" data-h="${h.id}" data-i="${i}"` : ''}>${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">Ancora vuoto: i minigiochi a volte nascondono qualcosa di raro.</span>'}</div>
@@ -703,6 +713,7 @@ function tabMappa() {
   </div>
   ${boxStrada(mioEroe())}
   ${m ? boxBestia(null) : ''}
+  ${m ? boxBottegaMaster() : ''}
   ${boxTesoro(m)}`;
 }
 
@@ -790,6 +801,50 @@ function boxTesoro(m) {
       <button type="submit">${t ? 'Nascondi un nuovo tesoro' : 'Nascondi il tesoro'}</button>
     </form>
     ${t && !t.trovato_da ? '<button class="secondario full" data-act="togli-tesoro" style="margin-top:8px">Togli il tesoro</button>' : ''}
+  </div>`;
+}
+
+// ---- Bottega: la apre il master (mercante ambulante in viaggio, bottega di città); listino in data.js LISTINO ----
+const dataBreve = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+const bottegaAperta = () => !!S.bottega && giornoRoma() >= S.bottega.apre && giornoRoma() <= S.bottega.chiude;
+// le bombe stanno tutte in una sacca che occupa 1 slot
+const slotUsati = (h) => h.oggetti.length + (h.bombe > 0 ? 1 : 0);
+const nomeArticolo = (a) => D.LISTINO[a]?.nome || a;
+function tabBottega(eroe) {
+  const b = S.bottega;
+  if (!bottegaAperta()) return `<div class="box vuoto-stato">${ic('bottega')}Il banco è vuoto: la bottega è chiusa.<br>Te lo dirà il master quando arriva il prossimo mercante.</div>`;
+  const pieno = slotUsati(eroe) >= (eroe.borsa_grande ? 8 : 4);
+  const miei = S.acquisti.filter((x) => x.hero_id === eroe.id && x.created_at >= b.created_at);
+  return `<div class="box pergamena bottega">
+    <h2 style="margin-top:0">${ic('bottega')} ${D.BOTTEGHE[b.tipo].nome}</h2>
+    <p class="small">Resta fino al <b>${dataBreve(b.chiude)}</b>. Hai <b>${ic('gemma')} ${eroe.gemme} gemme</b>.</p>
+    <div class="stack">${b.articoli.filter((a) => D.LISTINO[a]).map((a) => {
+      const x = D.LISTINO[a], poche = eroe.gemme < x.prezzo, senzaPosto = a === 'bomba' && !eroe.bombe && pieno;
+      const perche = poche ? `Mancano ${x.prezzo - eroe.gemme}` : senzaPosto ? 'Borsa piena' : '';
+      return `<div class="articolo">
+        <span class="articolo-ic">${ic(x.pix)}</span>
+        <span class="grow"><b>${esc(x.nome)}</b><br><span class="small">${esc(x.desc)}</span></span>
+        <button class="mini" data-act="compra" data-articolo="${a}" ${perche ? 'disabled' : ''} aria-label="Compra ${esc(x.nome)} per ${x.prezzo} gemme">${perche || `${ic('gemma')} ${x.prezzo}`}</button>
+      </div>`;
+    }).join('')}</div>
+    <p class="small muted">Tocca il prezzo due volte per comprare. Quello che compri va subito nella scheda.</p>
+    ${miei.length ? `<p class="small">Hai comprato: ${miei.map((x) => `${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))}`).join(', ')}.</p>` : ''}
+  </div>`;
+}
+function boxBottegaMaster() {
+  const b = S.bottega, aperta = bottegaAperta();
+  const fatti = aperta ? S.acquisti.filter((x) => x.created_at >= b.created_at) : [];
+  return `<div class="box pergamena">
+    <h2 style="margin-top:0">${ic('bottega')} Bottega</h2>
+    ${aperta ? `<p><b>${D.BOTTEGHE[b.tipo].nome}</b> · resta fino al <b>${dataBreve(b.chiude)}</b>.</p>
+      <p class="small">${fatti.length ? fatti.map((x) => `${esc(eroeDi(x.hero_id)?.name || '?')}: ${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} (${x.prezzo} gemme)`).join('<br>') : 'Nessun acquisto finora.'}</p>
+      <button class="secondario full" data-act="chiudi-bottega">Chiudi la bottega ora</button>`
+    : `<p class="small muted">In viaggio fai arrivare il mercante ambulante, in un villaggio o in una città apri la bottega di città. Vendono spuntini (5 gemme), pasti (10) e bombe (5) come nel manuale. I giocatori ricevono una notifica.</p>`}
+    <form data-form="bottega" class="stack" style="margin-top:10px">
+      <div class="row"><select name="tipo" class="grow" aria-label="Tipo di bottega">${Object.entries(D.BOTTEGHE).map(([k, t]) => `<option value="${k}" ${k === (['V', 'C'].includes(D.terrenoDi(S.c.posizione)) ? 'citta' : 'ambulante') ? 'selected' : ''}>${t.nome}</option>`).join('')}</select>
+      <input name="giorni" type="number" min="1" max="7" value="3" aria-label="Giorni di apertura" style="width:4em"> <span class="small">giorni</span></div>
+      <button type="submit">${aperta ? 'Riapri da oggi' : 'Apri la bottega'}</button>
+    </form>
   </div>`;
 }
 
@@ -972,6 +1027,7 @@ function tabDiario() {
   const nuovi = dal ? risolti.filter((e) => e.resolved_at > dal) : risolti;
   const vecchi = dal ? risolti.filter((e) => e.resolved_at <= dal) : [];
   const giocate = S.minigiochi.filter((g) => g.stato === 'fine' && (!dal || g.created_at > dal));
+  const spese = S.acquisti.filter((x) => !dal || x.created_at > dal);
   const riga = (e) => {
     const h = eroeDi(e.hero_id);
     const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
@@ -986,7 +1042,9 @@ function tabDiario() {
     ${nuovi.map(riga).join('') || `<div class="box vuoto-stato">${ic('libro')}Niente di nuovo.</div>`}
     ${vecchi.length ? `<details><summary>Sessioni precedenti (${vecchi.length})</summary>${vecchi.map(riga).join('')}</details>` : ''}
     ${giocate.length ? `<h2>Minigiochi${dal ? ' dall\'ultima sessione' : ''} (${giocate.length})</h2><div class="box">${giocate.map((g) =>
-      `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}`;
+      `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}
+    ${spese.length ? `<h2>Bottega${dal ? ' dall\'ultima sessione' : ''} (${spese.length})</h2><div class="box">${spese.map((x) =>
+      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} · ${quando(x.created_at)}</span><span class="chip neg">${ic('gemma')} −${x.prezzo}</span></div>`).join('')}</div>` : ''}`;
 }
 
 // ---- Opzioni ----
@@ -1297,6 +1355,20 @@ const azioni = {
     if (error) return errore(error);
     await caricaDatiCampagna(); render(); toast(`Il gruppo va in ${data}`);
   },
+  compra: async (el) => {
+    const h = mioEroe(), a = el.dataset.articolo, x = D.LISTINO[a];
+    if (!confermato(el, `Tocca di nuovo per comprare ${x.nome.toLowerCase()} a ${x.prezzo} gemme`)) return;
+    el.disabled = true;
+    const { error } = await sb.rpc('compra', { p_hero: h.id, p_articolo: a, p_quanti: 1 });
+    if (error) errore(error); else toast(`${x.nome} comprat${a === 'spuntino' || a === 'pasto' ? 'o' : 'a'}! −${x.prezzo} gemme`);
+    await caricaDatiCampagna(); render();
+  },
+  'chiudi-bottega': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per chiudere la bottega')) return;
+    const { error } = await sb.rpc('chiudi_bottega', { p_campaign: S.c.id });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render(); toast('Bottega chiusa');
+  },
   attacca: async (el) => {
     const h = mioEroe(), attr = el.dataset.attr;
     el.closest('.box').querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -1403,6 +1475,13 @@ const forms = {
     if (error) throw error;
     await caricaDatiCampagna(); render(); toast(`${nome} è comparsa!`);
     avvisaGruppo('bestia');
+  },
+  bottega: async (f) => {
+    const tipo = f.tipo.value, giorni = +f.giorni.value;
+    const { data, error } = await sb.rpc('apri_bottega', { p_campaign: S.c.id, p_tipo: tipo, p_giorni: giorni });
+    if (error) throw error;
+    await caricaDatiCampagna(); render(); toast(`${D.BOTTEGHE[tipo].nome}: aperta fino al ${dataBreve(data)}`);
+    avvisaGruppo('bottega');
   },
   tesoro: async (f) => {
     const riga = { campaign_id: S.c.id, casella: f.casella.value.trim().toUpperCase(), descrizione: f.descrizione.value.trim(), gemme: +f.gemme.value || 0, trovato_da: null, trovato_il: null, avvisato: false };

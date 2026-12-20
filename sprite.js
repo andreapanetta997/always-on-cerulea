@@ -151,6 +151,8 @@ const ICONE = {
   ingranaggio: [['...KK...', '.KKGGKK.', '.KGGGGK.', 'KGGKKGGK', 'KGGKKGGK', '.KGGGGK.', '.KKGGKK.', '...KK...'], { G: '#c8cce0' }],
   libro: [['KKKKKKK.', 'KRRRRRWK', 'KRYRRRWK', 'KRRRRRWK', 'KRRRRRWK', 'KRRRRRWK', 'KKKKKKKK'], { R: '#247ac4', Y: '#ffcf4a', W: '#f4ead2' }],
   elmo: [['..KKKK..', '.KGGGGK.', 'KGWGGGGK', 'KGGGGGGK', 'KKKKKKKK', 'KGGKKGGK', '.KGGGGK.', '..KKKK..'], { G: '#c8cce0', W: '#ffffff' }],
+  bomba: [['.....Y.', '....KO.', '..KKK..', '.KBWBBK', 'KBWBBBK', 'KBBBBBK', 'KBBBBbK', '.KBBbK.', '..KKK..'], { B: '#3a4070', b: '#262a4a', W: '#8a90b8', Y: '#ffcf4a', O: '#ff8a3a' }],
+  bottega: [['RWRWRWRWR', 'RWRWRWRWR', '.KKKKKKK.', '.KBBBBBK.', '.KBGBYBK.', '.KBBBBBK.', 'KKKKKKKKK', 'KMMMMMMMK', 'KKKKKKKKK'], { R: '#e84048', W: '#f4ead2', B: '#3a2c5e', G: '#4fd1ff', Y: '#ffcf4a', M: '#a0703a' }],
   croce: [['K...K', '.K.K.', '..K..', '.K.K.', 'K...K'], { K: '#c0303a' }],
 };
 // Icona pixel in linea col testo; nome sconosciuto = stringa vuota
