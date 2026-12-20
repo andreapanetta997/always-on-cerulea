@@ -369,9 +369,10 @@ button.opzione.vota.scelta { background: var(--oro); }
 .bestia .dadi { justify-content: flex-start; }
 
 .ritratto-box { display: flex; justify-content: center; margin: 4px 0 10px; }
-.ritratto-box svg { width: min(100%, 220px); height: auto; }
-.ritratto-box.abbattuta svg { filter: grayscale(1) brightness(.85); }
-.ritratto-box.fuggita svg { opacity: .35; }
-.ritratto-box.colpita svg { animation: colpita .5s steps(6); }
+.ritratto-box > * { width: min(100%, 220px); height: auto; }
+.ritratto-box > img { width: min(100%, 300px); }
+.ritratto-box.abbattuta > * { filter: grayscale(1) brightness(.85); }
+.ritratto-box.fuggita > * { opacity: .35; }
+.ritratto-box.colpita > * { animation: colpita .5s steps(6); }
 @keyframes colpita { 0%, 100% { translate: 0; filter: none; } 20% { translate: -6px 0; filter: sepia(1) saturate(6) hue-rotate(-30deg); } 40% { translate: 6px 0; } 60% { translate: -4px 0; filter: sepia(1) saturate(6) hue-rotate(-30deg); } 80% { translate: 3px 0; } }
-@media (prefers-reduced-motion: reduce) { .ritratto-box.colpita svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ritratto-box.colpita > * { animation: none; } }
