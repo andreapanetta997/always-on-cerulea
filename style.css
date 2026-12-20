@@ -227,11 +227,17 @@ button.mini-casella:hover { background: #f4e8cc; }
 .mini-casella.rivela { animation: compare .4s cubic-bezier(.2, 1.5, .4, 1); }
 .mini-casella.scuoti svg { animation: scuoti .12s linear infinite alternate; }
 @keyframes scuoti { from { transform: rotate(-8deg) } to { transform: rotate(8deg) translateY(-2px) } }
-/* Colori del terreno sulla mappa (16 colonne) */
-.mappa { grid-template-columns: 14px repeat(16, minmax(0, 1fr)); gap: 2px; }
+/* Mappa: 16×8 caselle trasparenti sopra l'immagine, che ha già le linee della griglia */
+.mappa { grid-template-columns: 14px minmax(0, 1fr); gap: 2px; }
 .mappa > * { min-width: 0; }
-.mappa .casella { border-width: 1px; border-color: rgba(26,20,38,.25); }
-.mappa .casella { position: relative; }
+.mappa-colonne { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); padding: 0 2px; } /* 2px: il bordo dell'immagine */
+.mappa-righe { display: grid; grid-template-rows: repeat(8, 1fr); padding: 2px 0; }
+.mappa-img { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1098 / 548;
+  background: url(img/mappa.png) 0 0 / 100% 100% no-repeat; border: 2px solid var(--contorno); box-sizing: content-box; }
+.mappa-img .casella { aspect-ratio: auto; min-width: 0; min-height: 0; background: transparent; border: none; position: relative; }
+.mappa-img button.casella:hover, .mappa-img button.casella:focus-visible { background: rgba(255,255,255,.3); filter: none; }
+.mappa-img .casella.qui { background: rgba(255,200,60,.35); }
+.mappa-img button.casella:active { box-shadow: none; }
 .mappa .casella svg { position: absolute; height: 85%; width: auto; } /* fuori dal flusso: il segnaposto è più alto che largo e allungava la riga */
 .casella.qui { outline: 3px solid var(--oro); outline-offset: -1px; z-index: 1; }
 .t-M { background: #b85a48; } .t-R { background: #c98a4a; } .t-N { background: #e4ecf4; } .t-D { background: #e6c36a; }

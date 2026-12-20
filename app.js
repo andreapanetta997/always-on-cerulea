@@ -692,21 +692,22 @@ async function aggiornaEroe(id, patch) {
 }
 
 // ---- Giocatore: dadi ----
-// ---- Mappa: griglia A-H × 1-8 come la mappa del mondo di superficie del manuale ----
+// ---- Mappa: griglia A-H × 1-16 sopra l'immagine img/mappa.png (16×8 caselle uguali) ----
 function tabMappa() {
   const m = isMaster(), pos = S.c.posizione;
   const colonne = Array.from({ length: 16 }, (_, i) => i + 1);
   const proposte = (S.stradaBozza || S.strada?.opzioni || []).map((o) => o.casella);
-  const caselle = [...'ABCDEFGH'].map((r) => `<div class="int">${r}</div>${colonne.map((c) => {
+  const caselle = [...'ABCDEFGH'].map((r) => colonne.map((c) => {
     const id = r + c, qui = id === pos, dentro = qui ? segnaposto() : '', t = D.terrenoDi(id), np = proposte.indexOf(id) + 1;
     const aria = `Casella ${id}, ${D.TERRENI[t].nome}${qui ? ', il gruppo è qui' : ''}`;
     return m ? `<button class="casella t-${t} ${qui ? 'qui' : ''} ${np ? 'proposta' : ''}" data-act="posizione" data-pos="${id}" aria-label="${aria}" title="${id} · ${D.TERRENI[t].nome}">${dentro}</button>`
       : `<div class="casella t-${t} ${qui ? 'qui' : ''} ${np ? 'proposta' : ''}" role="img" aria-label="${aria}">${dentro}</div>`;
-  }).join('')}`).join('');
+  }).join('')).join('');
   return `<div class="box pergamena">
     <h2 style="margin-top:0">Mappa del mondo di superficie</h2>
     <p>${pos ? `Il gruppo si trova in <b>${pos}</b> · ${D.TERRENI[D.terrenoDi(pos)].nome}.` : 'Il master non ha ancora indicato dove si trova il gruppo.'}</p>
-    <div class="mappa"><div></div>${colonne.map((c) => `<div class="int">${c}</div>`).join('')}${caselle}</div>
+    <div class="mappa"><div></div><div class="mappa-colonne">${colonne.map((c) => `<div class="int">${c}</div>`).join('')}</div>
+      <div class="mappa-righe">${[...'ABCDEFGH'].map((r) => `<div class="int">${r}</div>`).join('')}</div><div class="mappa-img">${caselle}</div></div>
     <div class="legenda">${Object.entries(D.TERRENI).map(([k, t]) => `<span><i class="t-${k}"></i>${t.nome}</span>`).join('')}</div>
     ${m && !S.stradaBozza ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}

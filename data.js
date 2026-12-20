@@ -426,16 +426,17 @@ export const MODELLI = [
 ];
 
 
-// Terreno di ogni casella della mappa del manuale (8 righe A–H × 16 colonne), un carattere per casella
+// Terreno di ogni casella della mappa (img/mappa.png, 8 righe A–H × 16 colonne), un carattere per casella.
+// V e C (villaggio e città) non sono disegnati sull'immagine: restano come luoghi di gioco.
 export const ZONE = {
   A: 'MMMMMMGGWWRRNNNN',
-  B: 'MMMMMGGGGFFRRRNN',
-  C: 'MMMMGGGGGWFFGRRR',
-  D: 'MMVGGGCGGWWWGGGG',
+  B: 'MMMMMGGGWWFRRRNN',
+  C: 'MMMMGGGGGWFFWRRR',
+  D: 'MMVGGGCGGWWWWGGG',
   E: 'MRRGGGCGGWWWGGFF',
-  F: 'DDRGGGGGGGWGFFFF',
+  F: 'DDRRGGGGGGWGGFFF',
   G: 'DDDDPPPPRGGGFFFF',
-  H: 'DDDDDPPPDGGFFFFF',
+  H: 'DDDDDPPPPGGFFFFF',
 };
 export const TERRENI = {
   M: { nome: 'Montagna', gioco: 'rocce' },
