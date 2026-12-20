@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
       return json({ inviate });
     }
 
-    // Strada o bestia: lo chiama il master, avvisa tutti i giocatori della campagna
+    // Strada, bestia o bottega: lo chiama il master, avvisa tutti i giocatori della campagna
     if (body.action === "gruppo") {
       const { data: c } = await admin.from("campaigns").select("master_id, name").eq("id", body.campaign_id).single();
       if (c?.master_id !== me) return json({ error: "non autorizzato" }, 403);
@@ -130,6 +130,11 @@ Deno.serve(async (req) => {
       else if (body.tipo === "bestia") {
         const { data: b } = await admin.from("bestie").select("nome").eq("campaign_id", body.campaign_id).eq("stato", "viva").maybeSingle();
         payload = { title: `⚔️ Compare ${b?.nome ?? "una bestia"}!`, body: `${c.name}: attaccatela ogni giorno, tutti insieme.`, url: `/#/c/${body.campaign_id}/avventure` };
+      } else if (body.tipo === "bottega") {
+        const { data: b } = await admin.from("botteghe").select("tipo").eq("campaign_id", body.campaign_id).maybeSingle();
+        payload = b?.tipo === "citta"
+          ? { title: "🏪 La bottega di città è aperta", body: `${c.name}: spuntini, pasti e bombe in vendita.`, url: `/#/c/${body.campaign_id}/bottega` }
+          : { title: "🛒 È arrivato il mercante", body: `${c.name}: il mercante ambulante resta solo per pochi giorni.`, url: `/#/c/${body.campaign_id}/bottega` };
       } else return json({ error: "tipo sconosciuto" }, 400);
       const { data: eroi } = await admin.from("heroes").select("player_id").eq("campaign_id", body.campaign_id);
       let inviate = 0;

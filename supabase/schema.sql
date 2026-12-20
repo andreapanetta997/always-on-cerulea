@@ -760,3 +760,6 @@ alter publication supabase_realtime add table public.campaigns, public.heroes, p
 --     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron', (select value from public.app_secrets where key = 'cron_secret')),
 --     body := '{"action":"promemoria"}'::jsonb);
 -- $c$);
+
+-- ============================ BOTTEGA (20/12/2026) ============================
+-- In un progetto nuovo: esegui anche supabase/migrations/20261220_bottega.sql dopo questo file.
