@@ -231,7 +231,8 @@ button.mini-casella:hover { background: #f4e8cc; }
 .mappa { grid-template-columns: 14px repeat(16, minmax(0, 1fr)); gap: 2px; }
 .mappa > * { min-width: 0; }
 .mappa .casella { border-width: 1px; border-color: rgba(26,20,38,.25); }
-.mappa .casella svg { width: 85%; height: auto; }
+.mappa .casella { position: relative; }
+.mappa .casella svg { position: absolute; height: 85%; width: auto; } /* fuori dal flusso: il segnaposto è più alto che largo e allungava la riga */
 .casella.qui { outline: 3px solid var(--oro); outline-offset: -1px; z-index: 1; }
 .t-M { background: #b85a48; } .t-R { background: #c98a4a; } .t-N { background: #e4ecf4; } .t-D { background: #e6c36a; }
 .t-F { background: #3f8a3a; } .t-G { background: #9ccc5a; } .t-P { background: #7a6a3a; } .t-W { background: #3a7ec8; }
