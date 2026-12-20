@@ -369,8 +369,7 @@ button.opzione.vota.scelta { background: var(--oro); }
 .bestia .dadi { justify-content: flex-start; }
 
 .ritratto-box { display: flex; justify-content: center; margin: 4px 0 10px; }
-.ritratto-box > * { width: min(100%, 220px); height: auto; }
-.ritratto-box > img { width: min(100%, 300px); }
+.ritratto-box > * { width: min(100%, 300px); height: auto; }
 .ritratto-box.abbattuta > * { filter: grayscale(1) brightness(.85); }
 .ritratto-box.fuggita > * { opacity: .35; }
 .ritratto-box.colpita > * { animation: colpita .5s steps(6); }

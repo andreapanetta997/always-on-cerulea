@@ -168,17 +168,10 @@ export function spriteEroe(h, altezza = 120) {
   return `<img class="sprite eroe" src="/sprite/${h.stirpe.toLowerCase()}/${a.tipo}-${a.corporatura}.png" alt="" style="height:${altezza}px">`;
 }
 
-// Bestie della settimana: faccia in primo piano con il corpo dietro (griglie disegnate a mano, simmetriche)
-const LUPO = ["....................................", "....................................", "........K..................K........", ".......KgK..K.K.K..K.K.K..KgK.......", ".......KggKKdKdKdKKdKdKdKKggK.......", "......KKgrgKddddddddddddKgrgKK......", "....K.KKgrGgKKKKKKKKKKKKgGrgKK.K....", "...KdKdKgGGGGGgGGGGGGgGGGGGgKdKdK...", "..KdddKgGGGGGGGgGGGGgGGGGGGGgKdddK..", ".KddDDKgGKKGGGGGgGGgGGGGGKKGgKDDddK.", "KdddDDKGGGRKKGGGGGGGGGGKKRGGGKDDdddK", ".KdDDDKGGRRRRKGGGGGGGGKRRRRGGKDDDdK.", "KddDDdKgGGRRRKgGGGGGGgKRRRGGgKdDDddK", ".KdDDDDKgGGGGGGWWWWWWGGGGGGgKDDDDdK.", "KddDDDDKgGgGGGWWWWWWWWGGGgGgKDDDDddK", ".KdDDDDDKgGgGWWWKKKKWWWGgGgKDDDDDdK.", "KddDDdDDKgGGWWWWKKKKWWWWGGgKDDdDDddK", ".KdDDDDDDKgWWWWWWKKWWWWWWgKDDDDDDdK.", "..KdDDDDDKgWKKKKKKKKKKKKWgKDDDDDdK..", ".KddDDDDDDKWTMMMMMMMMMMTWKDDDDDDddK.", "..KdDDDDDDKWTTMMMMMMMMTTWKDDDDDDdK..", "...KdDDDDDDKWTMTMMMMTMTWKDDDDDDdK...", "...KdDDKKKKKWWKKTKKTKKWWKKKKKDDdK...", "....KdKdDDDKKKKKKKKKKKKKKDDDdKdK....", "....KKdDDDDDKDDKGWWGKDDKDDDDDdKK....", ".....KdDDDDDKDDKGGGGKDDKDDDDDdK.....", ".....KdDDDDDKdDDKGGKDDdKDDDDDdK.....", ".....KdDDDDDKdDDKKKKDDdKDDDDDdK.....", ".....KWKWKWKWKKK....KKKWKWKWKWK.....", "......K.K.K.K..........K.K.K.K......"];
-const LUPO_MORTA = ["....................................", "....................................", "........K..................K........", ".......KgK..K.K.K..K.K.K..KgK.......", ".......KggKKdKdKdKKdKdKdKKggK.......", "......KKgrgKddddddddddddKgrgKK......", "....K.KKgrGgKKKKKKKKKKKKgGrgKK.K....", "...KdKdKgGGGGGgGGGGGGgGGGGGgKdKdK...", "..KdddKgGGGGGGGgGGGGgGGGGGGGgKdddK..", ".KddDDKgGKKGGGGGgGGgGGGGGKKGgKDDddK.", "KdddDDKGGKGKKGGGGGGGGGGKKGKGGKDDdddK", ".KdDDDKGGGKKGKGGGGGGGGKGKKGGGKDDDdK.", "KddDDdKgGKGGKKgGGGGGGgKKGGKGgKdDDddK", ".KdDDDDKgGGGGGGWWWWWWGGGGGGgKDDDDdK.", "KddDDDDKgGgGGGWWWWWWWWGGGgGgKDDDDddK", ".KdDDDDDKgGgGWWWKKKKWWWGgGgKDDDDDdK.", "KddDDdDDKgGGWWWWKKKKWWWWGGgKDDdDDddK", ".KdDDDDDDKgWWWWWWKKWWWWWWgKDDDDDDdK.", "..KdDDDDDKgWKKKKKKKKKKKKWgKDDDDDdK..", ".KddDDDDDDKWTMMMMMMMMMMTWKDDDDDDddK.", "..KdDDDDDDKWTTMMMMMMMMTTWKDDDDDDdK..", "...KdDDDDDDKWTMTMMMMTMTWKDDDDDDdK...", "...KdDDKKKKKWWKKTKKTKKWWKKKKKDDdK...", "....KdKdDDDKKKKKKKKKKKKKKDDDdKdK....", "....KKdDDDDDKDDKGWWGKDDKDDDDDdKK....", ".....KdDDDDDKDDKGGGGKDDKDDDDDdK.....", ".....KdDDDDDKdDDKGGKDDdKDDDDDdK.....", ".....KdDDDDDKdDDKKKKDDdKDDDDDdK.....", ".....KWKWKWKWKKK....KKKWKWKWKWK.....", "......K.K.K.K..........K.K.K.K......"];
-const LUPO_COLORI = {"G": "#8f8fa3", "g": "#5e5e74", "W": "#d6d6e2", "R": "#ff2a2a", "r": "#c06070", "T": "#fff4dc", "M": "#5a0e1c", "D": "#5e5e74", "d": "#3e3e52"};
-
-
 // il nome scelto dal master decide il disegno; altrimenti uno fisso per quella bestia
-const BESTIE = ['lupo', 'cinghiale', 'vedova', 'drago', 'golem']; // le ultime quattro sono PNG in sprite/bestie/
-export const ritrattoBestia = (nome = '', id = '', morta = false) => {
+const BESTIE = ['lupo', 'cinghiale', 'vedova', 'drago', 'golem']; // PNG in sprite/bestie/
+export const ritrattoBestia = (nome = '', id = '') => {
   const n = nome.toLowerCase().replace('ragno', 'vedova');
   const tipo = BESTIE.find((b) => n.includes(b)) ?? BESTIE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % BESTIE.length];
-  if (tipo !== 'lupo') return `<img class="ritratto" src="/sprite/bestie/${tipo}.png" alt="">`;
-  return pixelArt(morta ? LUPO_MORTA : LUPO, { K, ...LUPO_COLORI }, 5, 'pix ritratto');
+  return `<img class="ritratto" src="/sprite/bestie/${tipo}.png" alt="">`;
 };

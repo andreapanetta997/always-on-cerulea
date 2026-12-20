@@ -762,7 +762,7 @@ function boxBestia(eroe) {
   const fatto = mio ? `<div class="dadi ${S.atterra === 'bestia' ? 'attesa' : ''}">${mio.dadi.map((v) => `<div class="d4 top">${v}</div>`).join('')}</div>
     <div class="verdetto">${mio.danno} ${mio.danno === 1 ? 'danno' : 'danni'} con ${D.ATTRIBUTI[mio.attributo].nome}</div><p class="small muted">Torna domani per il prossimo attacco.</p>` : '';
   return `<div class="box pergamena bestia"><h2 style="margin-top:0">${ic('fiamma')} ${esc(b.nome)}</h2>
-    <div class="ritratto-box ${b.stato === 'sconfitta' ? 'abbattuta' : !viva ? 'fuggita' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome, b.id, b.stato === 'sconfitta')}</div>
+    <div class="ritratto-box ${b.stato === 'sconfitta' ? 'abbattuta' : !viva ? 'fuggita' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome, b.id)}</div>
     <div class="vita" role="meter" aria-label="Punti vita" aria-valuemin="0" aria-valuemax="${b.pv_max}" aria-valuenow="${b.pv}"><i style="width:${Math.round(100 * b.pv / b.pv_max)}%"></i></div>
     <p class="small">${b.pv}/${b.pv_max} punti vita${viva ? ` · fugge dopo il ${fineBestia(b).split('-').reverse().slice(0, 2).join('/')}` : ''}</p>
     ${stato}
