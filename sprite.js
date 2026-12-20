@@ -183,6 +183,8 @@ export function spriteEroe(h, altezza = 120) {
 
 // il nome scelto dal master decide il disegno; altrimenti uno fisso per quella bestia
 const BESTIE = ['lupo', 'cinghiale', 'vedova', 'drago', 'golem']; // PNG in sprite/bestie/
+// c'è un disegno adatto a questo nome? (per i boss dei dungeon: senza disegno niente ritratto, meglio di un lupo sbagliato)
+export const haRitratto = (nome = '') => BESTIE.some((b) => nome.toLowerCase().replace('ragno', 'vedova').includes(b));
 export const ritrattoBestia = (nome = '', id = '') => {
   const n = nome.toLowerCase().replace('ragno', 'vedova');
   const tipo = BESTIE.find((b) => n.includes(b)) ?? BESTIE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % BESTIE.length];

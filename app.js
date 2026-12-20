@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia } from './sprite.js';
+import * as G from './dungeon.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -24,6 +25,7 @@ const S = {
   authMode: 'login',
   dadi: { mod: 0, ultimo: null },
   canale: null,
+  dungeon: null, eroiDungeon: [], mosseDungeon: [], segretiDungeon: null, dungeonBozza: null, ultimaMossa: null,
   daRidisegnare: false,
 };
 
@@ -165,6 +167,9 @@ async function apriCampagna(id) {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'colpi_bestia', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'botteghe', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'acquisti', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'dungeoni', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'eroi_dungeon', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mosse_dungeon', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
 }
@@ -172,11 +177,12 @@ async function apriCampagna(id) {
 function chiudiCampagna() {
   if (S.canale) { sb.removeChannel(S.canale); S.canale = null; }
   S.c = null; S.eroi = []; S.eventi = []; S.editor = null; S.stradaBozza = null;
+  S.dungeon = null; S.eroiDungeon = []; S.mosseDungeon = []; S.segretiDungeon = null; S.dungeonBozza = null; S.ultimaMossa = null;
 }
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }, { data: dungeon }, { data: eroiDungeon }, { data: mosseDungeon }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
@@ -188,10 +194,18 @@ async function caricaDatiCampagna() {
     sb.from('colpi_bestia').select('*').eq('campaign_id', id).gte('giorno', giornoRoma(8)),
     sb.from('botteghe').select('*').eq('campaign_id', id).maybeSingle(),
     sb.from('acquisti').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(200),
+    sb.from('dungeoni').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    sb.from('eroi_dungeon').select('*').eq('campaign_id', id),
+    sb.from('mosse_dungeon').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(150),
   ]);
   S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || []; S.tesoro = tesoro;
   S.strada = strada; S.voti = (voti || []).filter((v) => v.strada_id === strada?.id); S.bestia = bestia; S.colpi = (colpi || []).filter((c) => c.bestia_id === bestia?.id);
   S.bottega = bottega; S.acquisti = acquisti || [];
+  S.dungeon = dungeon; S.eroiDungeon = (eroiDungeon || []).filter((x) => x.dungeon_id === dungeon?.id); S.mosseDungeon = mosseDungeon || [];
+  if (dungeon && isMaster()) {
+    const { data: seg } = await sb.from('dungeoni_segreti').select('*').eq('dungeon_id', dungeon.id).maybeSingle();
+    S.segretiDungeon = seg;
+  } else S.segretiDungeon = null;
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -348,12 +362,16 @@ function vistaCampagna() {
   const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma())
     + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma())) : 0;
   const tabs = m
-    ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'], ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
+    ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'],
+      ...(dungeonVisibile() || S.tab === 'dungeon' ? [['dungeon', 'Dungeon', 0, 'fiamma']] : []), ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
     : [['avventure', 'Avventure', nuovi, 'pergamena'], ['scheda', 'Scheda', 0, 'cuore'], ['mappa', 'Mappa', 0, 'mappa'],
+      // la scheda Dungeon c'è mentre un dungeon è aperto; il numero sono le mosse rimaste oggi
+      ...(dungeonVisibile() || S.tab === 'dungeon' ? [['dungeon', 'Dungeon', mosseRimaste(mio), 'fiamma']] : []),
       // la scheda Bottega c'è solo mentre il master la tiene aperta
       ...(bottegaAperta() || S.tab === 'bottega' ? [['bottega', 'Bottega', 0, 'bottega']] : []), ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
   let corpo = '';
   if (S.tab === 'mappa') corpo = tabMappa();
+  else if (S.tab === 'dungeon' && (m || mio)) corpo = tabDungeon(mio);
   else if (m) {
     corpo = S.tab === 'eroi' ? tabEroiMaster() : S.tab === 'diario' ? tabDiario() : S.tab === 'opzioni' ? tabOpzioni() : tabEventiMaster();
   } else {
@@ -484,7 +502,13 @@ function tabAvventure(eroe) {
   ${boxBestia(eroe)}
   ${bottegaAperta() ? `<div class="box pergamena row spread"><span>${ic('bottega')} <b>${D.BOTTEGHE[S.bottega.tipo].arrivo}</b>: resta fino al ${dataBreve(S.bottega.chiude)}.</span>
     <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/bottega">Entra</button></div>` : ''}
+  ${dungeonAperto() ? `<div class="box pergamena row spread"><span>${ic('fiamma')} <b>${esc(S.dungeon.nome)}</b> è aperto: ${mosseRimaste(eroe) ? `oggi hai ancora ${mosseRimaste(eroe)} ${mosseRimaste(eroe) === 1 ? 'mossa' : 'mosse'}` : 'per oggi hai finito le mosse'}.</span>
+    <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/dungeon">Entra</button></div>` : ''}
   ${boxMinigioco(eroe)}
+  ${debug() ? `<div class="box pergamena"><h2 style="margin-top:0">Dungeon · DEBUG</h2>
+    <p class="small">Apre un dungeon pronto nella campagna (senza notifiche) o ridà le mosse di oggi.</p>
+    <div class="stack">${[...G.PRONTI.map((p) => [p.cod, `Apri ${p.nome}`]), ['mosse', 'Ridammi le 3 mosse e svegliami']]
+      .map(([a, t]) => `<button class="secondario" data-act="debug-dungeon" data-azione="${a}">${t}</button>`).join('')}</div></div>` : ''}
   ${debug() ? `<div class="box pergamena"><h2 style="margin-top:0">Giochi di gruppo · DEBUG</h2>
     <p class="small">Fa le mosse del master e il passare dei giorni. Dati veri della campagna: niente notifiche.</p>
     <div class="stack">${[['strada', 'Proponi 3 strade a caso'], ['chiudi', 'Chiudi il voto'], ['bestia', 'Fai comparire una bestia (12 PV)'], ['giorno', 'Fai passare un giorno (puoi riattaccare)']]
@@ -730,6 +754,7 @@ function tabMappa() {
   ${boxStrada(mioEroe())}
   ${m ? boxBestia(null) : ''}
   ${m ? boxBottegaMaster() : ''}
+  ${m ? boxDungeonMaster() : ''}
   ${boxTesoro(m)}`;
 }
 
@@ -818,6 +843,170 @@ function boxTesoro(m) {
     </form>
     ${t && !t.trovato_da ? '<button class="secondario full" data-act="togli-tesoro" style="margin-top:8px">Togli il tesoro</button>' : ''}
   </div>`;
+}
+
+// ---- Dungeon della settimana: il master lo apre, ogni eroe lo esplora per conto suo con 3 mosse al giorno ----
+// Le regole stanno sul server (mossa_dungeon); qui si disegna la vista che il server prepara (dungeoni.vista).
+const dungeonAperto = () => S.dungeon?.stato === 'aperto' && giornoRoma() >= S.dungeon.apre && giornoRoma() <= S.dungeon.chiude;
+// la scheda resta anche qualche giorno dopo la fine, per vedere com'è andata
+const dungeonVisibile = () => !!S.dungeon && (dungeonAperto() || (S.dungeon.stato === 'completato' && giornoRoma() <= S.dungeon.chiude));
+const ATTR_DUNGEON = { forza: 'Forza', coraggio: 'Coraggio', intuito: 'Intuito' };
+// posizione e mosse dell'eroe (prima di entrare è all'ingresso con tutte le mosse)
+function inDungeon(eroe) {
+  const e = S.eroiDungeon.find((x) => x.hero_id === eroe.id);
+  const oggi = giornoRoma();
+  return { stanza: e?.stanza || S.dungeon.vista.ingresso, prima: e?.prima || null, mosse: e && e.giorno === oggi ? e.mosse : 0,
+    svenuto: e?.svenuto === oggi, malus: e?.malus || 0, chiave_boss: !!e?.chiave_boss };
+}
+const mosseRimaste = (eroe) => (dungeonAperto() && eroe ? Math.max(0, G.MOSSE_AL_GIORNO - inDungeon(eroe).mosse) : 0);
+
+// la vista completa per il master: tutte le stanze, anche quelle nascoste
+function vistaMaster() {
+  const seg = S.segretiDungeon, d = seg?.def;
+  if (!d) return null;
+  const stanze = Object.fromEntries(Object.entries(d.stanze).map(([k, s]) => [k, { nome: s.nome, x: s.x, y: s.y, scoperta: seg.stato.scoperte.includes(k) }]));
+  const porte = d.porte.map((p, i) => ({ ...p, i, aperta: seg.stato.porte[i].aperta, nascosta: !seg.stato.porte[i].scoperta }));
+  return { stanze, porte, ombre: {}, boss: d.boss ? { ...d.boss, max: d.boss.cuori, cuori: seg.stato.boss.cuori } : null };
+}
+
+// mappa a griglia: stanze come caselle, porte come trattini tra una casella e l'altra
+function mappaDungeon(v, qui) {
+  const tutte = { ...v.ombre, ...v.stanze };
+  const xs = Object.values(tutte).map((s) => s.x), ys = Object.values(tutte).map((s) => s.y);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1;
+  const pos = (s) => `left:calc(${s.x - x0} * var(--passo));top:calc(${s.y - y0} * var(--passo))`;
+  const chi = (k) => S.eroi.filter((x) => inDungeon(x).stanza === k);
+  const stanze = Object.entries(v.stanze).map(([k, s]) => {
+    const icone = [s.sfida?.tipo === 'boss' || (isMaster() && v.boss && S.segretiDungeon?.def.stanze[k]?.sfida?.tipo === 'boss') ? ic('fiamma') : '',
+      s.forziere === 'chiuso' ? ic('scrigno') : '', s.sfida && !s.libera && s.sfida.tipo !== 'boss' ? (s.sfida.tipo === 'mostri' ? ic('croce') : ic('scintilla')) : ''].join('');
+    const eroi = chi(k).map((x) => `<i class="pedina ${x.player_id === S.user?.id ? 'mia' : ''}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('');
+    return `<div class="dstanza ${k === qui ? 'qui' : ''} ${s.buio ? 'buia' : ''} ${s.scoperta === false ? 'segreta' : ''}" style="${pos(s)}" title="${esc(s.nome)}" aria-label="${esc(s.nome)}${k === qui ? ', sei qui' : ''}">
+      <b>${k}</b><span class="dicone">${icone}</span><span class="pedine">${eroi}</span></div>`;
+  }).join('');
+  const ombre = Object.entries(v.ombre).map(([k, s]) => `<div class="dstanza ombra" style="${pos(s)}" aria-label="Stanza da scoprire">?</div>`).join('');
+  const porte = v.porte.map((p) => {
+    const a = tutte[p.a], b = tutte[p.b];
+    if (!a || !b) return '';
+    const vert = a.x === b.x, mx = (a.x + b.x) / 2 - x0, my = (a.y + b.y) / 2 - y0;
+    return `<i class="dporta ${vert ? 'v' : 'o'} ${p.aperta ? 'aperta' : p.tipo} ${p.nascosta ? 'nascosta' : ''}" style="left:calc(${mx} * var(--passo));top:calc(${my} * var(--passo))" title="${p.aperta ? 'Aperta' : DESCR_PORTA[p.tipo]}"></i>`;
+  }).join('');
+  return `<div class="dmappa" style="width:calc(${w} * var(--passo) - var(--spazio));height:calc(${h} * var(--passo) - var(--spazio))" role="img" aria-label="Mappa del dungeon">${porte}${ombre}${stanze}</div>`;
+}
+const DESCR_PORTA = { chiave: 'Chiusa a chiave', crepata: 'Muro crepato', sbarrata: 'Sbarrata', boss: 'Grande porta del boss', aperta: 'Aperta' };
+
+const cuoricini = (n, max) => Array.from({ length: max }, (_, i) => `<span class="${i < n ? '' : 'vuoto'}">${ic('cuore')}</span>`).join('');
+function boxSfida(s, v) {
+  const f = s.sfida;
+  if (!f) return '';
+  if (f.tipo === 'mostri') {
+    return `<div class="dsfida"><p><b>${esc(f.testo)}</b></p>${f.mostri.map((m) => `<div class="stat ${m.cuori ? '' : 'sconfitto'}"><span class="nome">${esc(m.nome)}</span><span class="cuoricini">${m.cuori ? cuoricini(m.cuori, m.max) : 'sconfitto'}</span></div>`).join('')}
+      ${s.libera ? '<p class="small">La stanza è libera.</p>' : '<p class="small muted">Ogni attacco: 1–2 perdi 1 cuore; 3 colpisci ma perdi 1 cuore; 4 colpisci. Con i mostri vivi puoi solo tornare da dove sei venuto.</p>'}</div>`;
+  }
+  if (f.tipo === 'enigma') {
+    return `<div class="dsfida"><p><b>${esc(f.testo)}</b></p>
+      ${f.risolta ? '<p class="small">Risolto!</p>' : `<div class="vita progresso" role="meter" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="${f.serve}" aria-valuenow="${f.progresso}"><i style="width:${Math.round(100 * f.progresso / f.serve)}%"></i></div>
+      <p class="small">${f.progresso}/${f.serve} riuscite · serve ${f.attributi.map((a) => ATTR_DUNGEON[a]).join(' o ')}. I tiri di tutti gli eroi si sommano.
+      ${f.pericolosa ? ' È pericoloso: con 1–3 perdi 1 cuore.' : ''}${f.azzera ? ' Un fallimento riporta il conto a zero.' : ''}${f.bomba ? ' Una bomba lo risolve subito.' : ''}</p>`}</div>`;
+  }
+  const b = v.boss;
+  if (!b) return '';
+  return `<div class="dsfida boss"><h3 style="margin:0">${esc(b.nome)}</h3>
+    ${haRitratto(b.nome) ? `<div class="ritratto-box ${b.cuori <= 0 ? 'abbattuta' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome)}</div>` : ''}
+    <p class="small">${esc(b.testo || '')}</p>
+    <div class="vita" role="meter" aria-label="Cuori del boss" aria-valuemin="0" aria-valuemax="${b.max}" aria-valuenow="${b.cuori}"><i style="width:${Math.round(100 * b.cuori / b.max)}%"></i></div>
+    <p class="small">${b.cuori}/${b.max} cuori${b.stordito ? ' · stordito: il prossimo colpo vale doppio' : ''}${b.in_alto ? ' · è in alto: solo Intuito lo raggiunge' : ''}</p>
+    ${b.cuori > 0 ? `<p class="small muted">Dopo ogni tuo attacco il boss risponde. Si dice che ${esc(b.debolezza)} lo possa stordire.</p>` : ''}</div>`;
+}
+
+function azioniDungeon(eroe, v, io) {
+  const k = io.stanza, s = v.stanze[k], f = s.sfida, rimaste = mosseRimaste(eroe);
+  const bottone = (az, arg, testo, sotto = '', off = false) => `<button class="opzione" data-act="dmossa" data-az="${az}" ${arg != null ? `data-arg="${esc(arg)}"` : ''} ${off ? 'disabled' : ''}><span>${testo}</span>${sotto ? `<span class="small">${sotto}</span>` : ''}</button>`;
+  const gratis = [];
+  if (s.forziere === 'chiuso') gratis.push(bottone('forziere', null, `${ic('scrigno')} Apri il forziere`, 'non costa mosse'));
+  if (s.vasi > 0 && s.libera) gratis.push(bottone('vaso', null, `${ic('gemma')} Rompi un vaso (${s.vasi})`, 'non costa mosse'));
+  if (io.svenuto) return `<div class="verdetto fallimento">Sei svenuto.</div><p class="small">Domani ti risvegli all'ingresso con 1 cuore. Il dungeon resta com'è per gli altri.</p>`;
+  if (!rimaste) return `${gratis.length ? `<div class="stack">${gratis.join('')}</div>` : ''}<p class="small muted">Hai usato le ${G.MOSSE_AL_GIORNO} mosse di oggi: torna domani!</p>`;
+  const attiva = f && !s.libera;
+  const dadi = (a) => Math.max(0, eroe[a] - io.malus - (s.buio ? 1 : 0));
+  const lista = [];
+  if (attiva) {
+    const attr = f.tipo === 'enigma' ? f.attributi : f.tipo === 'boss' && v.boss?.in_alto ? ['intuito'] : Object.keys(ATTR_DUNGEON);
+    const verbo = f.tipo === 'enigma' ? 'Prova con' : 'Attacca con';
+    lista.push(...attr.map((a) => bottone('agisci', a, `${verbo} <b>${ATTR_DUNGEON[a]}</b> · ${dadi(a)} ${ic('dado')}`, dadi(a) < 1 ? 'con 0 dadi ne tiri 2 e tieni il più basso' : '')));
+    if (eroe.bombe > 0 && (f.tipo !== 'enigma' || f.bomba)) lista.push(bottone('bomba', 'sfida', `${ic('bomba')} Usa una bomba`, `ne hai ${eroe.bombe}`));
+    if (f.tipo === 'boss' && v.boss && eroe.oggetti.includes(v.boss.debolezza) && !v.boss.stordito) lista.push(bottone('oggetto', null, `Usa ${esc(v.boss.debolezza)}`, '1 energia: stordisce il boss', eroe.energie < 1));
+  }
+  if (s.buio && eroe.oggetti.includes('Lanterna')) lista.push(bottone('oggetto', null, 'Accendi la Lanterna', '1 energia: illumina la stanza', eroe.energie < 1));
+  lista.push(bottone('ispeziona', null, `Ispeziona la stanza · ${dadi('intuito')} ${ic('dado')}`, s.buio ? 'Intuito: passaggi nascosti, e forse una torcia' : 'Intuito: cerca passaggi nascosti'));
+  if (eroe.cuori < eroe.cuori_max && eroe.spuntini > 0) lista.push(bottone('mangia', 'spuntino', `${ic('mela')} Mangia uno spuntino`, `+1 cuore e +1 energia · ne hai ${eroe.spuntini}`));
+  if (eroe.cuori < eroe.cuori_max && eroe.pasti > 0) lista.push(bottone('mangia', 'pasto', `${ic('carne')} Mangia un pasto`, `+3 cuori e +3 energie · ne hai ${eroe.pasti}`));
+  // uscite
+  const uscite = v.porte.filter((p) => p.a === k || p.b === k).map((p) => {
+    const altra = p.a === k ? p.b : p.a, dest = v.stanze[altra] || v.ombre[altra];
+    const dove = `${G.direzione(s, dest)}: ${v.stanze[altra] ? esc(v.stanze[altra].nome) : 'stanza da scoprire'}`;
+    if (p.aperta) {
+      const bloccata = attiva && f.tipo !== 'enigma' && altra !== io.prima;
+      return bottone('vai', altra, `Vai a ${dove}`, bloccata ? 'i mostri ti sbarrano la strada' : '', bloccata);
+    }
+    if (p.tipo === 'chiave') return bottone('chiave', p.i, `${ic('chiave')} Porta chiusa a ${dove}`, `usa una chiave · ne hai ${eroe.chiavi}`, eroe.chiavi < 1);
+    if (p.tipo === 'boss') return bottone('chiave', p.i, `${ic('chiave')} Grande porta a ${dove}`, io.chiave_boss ? 'usa la chiave del boss' : 'serve la chiave del boss', !io.chiave_boss);
+    if (p.tipo === 'crepata') return bottone('bomba', p.i, `${ic('bomba')} Muro crepato a ${dove}`, `fallo saltare con una bomba · ne hai ${eroe.bombe}`, eroe.bombe < 1);
+    return `<div class="opzione"><span>Porta sbarrata a ${dove}</span><span class="small">si apre risolvendo la sfida di una stanza</span></div>`;
+  });
+  return `<div class="stack">${gratis.join('')}${lista.join('')}</div><h3>Uscite</h3><div class="stack">${uscite.join('') || '<p class="small muted">Nessuna uscita visibile.</p>'}</div>`;
+}
+
+function diarioDungeon() {
+  const m = S.mosseDungeon.filter((x) => x.dungeon_id === S.dungeon.id);
+  if (!m.length) return '';
+  return `<details class="box pergamena"><summary class="small">Diario del dungeon (${m.length})</summary>
+    ${m.map((x) => `<p class="small">${x.giorno.slice(8)}/${x.giorno.slice(5, 7)}${x.dadi?.length ? ` [${x.dadi.join(' ')}]` : ''} · ${esc(x.testo)}</p>`).join('')}</details>`;
+}
+
+function tabDungeon(eroe) {
+  const dg = S.dungeon;
+  if (!dg) return `<div class="box vuoto-stato">${ic('fiamma')}Nessun dungeon aperto.</div>`;
+  const m = isMaster(), aperto = dungeonAperto(), v = dg.vista;
+  const testa = `<div class="box pergamena"><h2 style="margin-top:0">${ic('fiamma')} ${esc(dg.nome)}</h2>
+    ${dg.intro ? `<p class="small">${esc(dg.intro)}</p>` : ''}
+    ${dg.stato === 'completato' ? `<div class="verdetto successo">Completato! Colpo finale di ${esc(eroeDi(dg.finale)?.name || 'un eroe')}.</div><p class="small">Chi ha colpito il boss ha ricevuto +10 gemme e un contenitore di cuori.</p>`
+      : aperto ? `<p class="small">Aperto fino al ${dataBreve(dg.chiude)} · stanze scoperte ${Object.keys(v.stanze).length}/${v.totale}.</p>` : '<p class="small">Il dungeon è chiuso.</p>'}</div>`;
+  if (m) {
+    const vm = vistaMaster();
+    return `${testa}<div class="box pergamena"><h3 style="margin-top:0">Mappa completa</h3>
+      ${vm ? mappaDungeon(vm, null) : ''}
+      <p class="small muted">Vedi tutte le stanze: quelle tratteggiate gli eroi non le hanno ancora scoperte, le porte tratteggiate sono nascoste.</p>
+      ${S.eroi.map((x) => { const io = inDungeon(x); return `<p class="small"><b>${esc(x.name)}</b> · ${esc(S.segretiDungeon?.def.stanze[io.stanza]?.nome || io.stanza)} · ${io.mosse}/${G.MOSSE_AL_GIORNO} mosse oggi${io.svenuto ? ' · svenuto' : ''}</p>`; }).join('')}
+      ${aperto ? '<button class="secondario full" data-act="chiudi-dungeon">Chiudi il dungeon ora</button>' : ''}</div>${diarioDungeon()}`;
+  }
+  const io = inDungeon(eroe), s = v.stanze[io.stanza], u = S.ultimaMossa;
+  return `${testa}
+  <div class="box pergamena"><div class="row spread"><h3 style="margin:0">Mappa</h3>${aperto ? `<span class="chip">mosse rimaste oggi: ${mosseRimaste(eroe)}/${G.MOSSE_AL_GIORNO}</span>` : ''}</div>
+    ${mappaDungeon(v, io.stanza)}</div>
+  ${u ? `<div class="box pergamena dungeon-esito">${u.dadi?.length ? `<div class="dadi ${S.atterra === 'dungeon' ? 'attesa' : ''}">${u.dadi.map((x, i) => `<div class="d4 ${i === u.dadi.indexOf(u.risultato) ? 'top' : 'scarto'}">${x}</div>`).join('')}</div>` : ''}<p>${esc(u.testo)}</p></div>` : ''}
+  <div class="box pergamena dstanza-box"><h2 style="margin-top:0">${esc(s.nome)}</h2>
+    ${s.buio ? '<p class="small"><b>È buio:</b> −1 dado a ogni tiro finché qualcuno non fa luce.</p>' : ''}
+    <ul class="small punti">${s.punti.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+    ${boxSfida(s, v)}
+    ${aperto ? azioniDungeon(eroe, v, io) : ''}
+  </div>
+  ${diarioDungeon()}`;
+}
+
+// il master apre un dungeon dalla scheda Mappa
+function boxDungeonMaster() {
+  const dg = S.dungeon, aperto = dungeonAperto(), b = S.dungeonBozza;
+  return `<div class="box pergamena"><h2 style="margin-top:0">${ic('fiamma')} Dungeon</h2>
+    ${aperto ? `<p><b>${esc(dg.nome)}</b> è aperto fino al ${dataBreve(dg.chiude)}. <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/dungeon">Guarda</button></p>` : ''}
+    <p class="small muted">Ogni eroe lo esplora per conto suo con ${G.MOSSE_AL_GIORNO} mosse al giorno; porte aperte, mostri sconfitti e forzieri presi valgono per tutti. Chi colpisce il boss riceve +10 gemme e un contenitore di cuori.${aperto ? ' Aprirne uno nuovo chiude quello di adesso.' : ''}</p>
+    <form data-form="dungeon" class="stack">
+      ${G.PRONTI.map((p, i) => `<label class="opzione"><span><input type="radio" name="cod" value="${p.cod}" ${!b && i === 0 ? 'checked' : ''}> <b>${esc(p.nome)}</b> · ${p.stanze} stanze · boss ${esc(p.boss)}</span><span class="small">${esc(p.intro)}</span></label>`).join('')}
+      <label class="opzione"><span><input type="radio" name="cod" value="casuale" ${b ? 'checked' : ''}> <b>${b ? esc(b.nome) : 'Generato a caso'}</b>${b ? ` · ${Object.keys(b.stanze).length} stanze · boss ${esc(b.boss.nome)}` : ''}</span>
+        <span class="small">${b ? esc(b.intro) : 'Nome, stanze e sfide tirati con le tabelle del manuale (pag. 19–20).'}</span></label>
+      <button type="button" class="secondario" data-act="genera-dungeon">${b ? 'Rigenera' : 'Genera un dungeon a caso'}</button>
+      <div class="row"><label for="dg-giorni" class="small">Aperto per</label><select id="dg-giorni" name="giorni"><option value="7">7 giorni</option><option value="14">14 giorni</option></select></div>
+      <button type="submit">Apri il dungeon</button>
+    </form></div>`;
 }
 
 // ---- Bottega: la apre il master (mercante ambulante in viaggio, bottega di città); listino in data.js LISTINO ----
@@ -1119,6 +1308,7 @@ function tabDiario() {
   const vecchi = dal ? risolti.filter((e) => e.resolved_at <= dal) : [];
   const giocate = S.minigiochi.filter((g) => g.stato === 'fine' && (!dal || g.created_at > dal));
   const spese = S.acquisti.filter((x) => !dal || x.created_at > dal);
+  const dmosse = S.mosseDungeon.filter((x) => x.hero_id && (!dal || x.created_at > dal));
   const riga = (e) => {
     const h = eroeDi(e.hero_id);
     const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
@@ -1135,7 +1325,9 @@ function tabDiario() {
     ${giocate.length ? `<h2>Minigiochi${dal ? ' dall\'ultima sessione' : ''} (${giocate.length})</h2><div class="box">${giocate.map((g) =>
       `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}
     ${spese.length ? `<h2>Bottega${dal ? ' dall\'ultima sessione' : ''} (${spese.length})</h2><div class="box">${spese.map((x) =>
-      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${descrizioneAcquisto(x)} · ${quando(x.created_at)}</span>${x.tipo === 'vendita' ? `<span class="chip pos">${ic('gemma')} +${x.prezzo}</span>` : x.tipo === 'scambio' ? `<span class="chip pos">${ic('scintilla')} 5 curiosità</span>` : `<span class="chip neg">${ic('gemma')} −${x.prezzo}</span>`}</div>`).join('')}</div>` : ''}`;
+      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${descrizioneAcquisto(x)} · ${quando(x.created_at)}</span>${x.tipo === 'vendita' ? `<span class="chip pos">${ic('gemma')} +${x.prezzo}</span>` : x.tipo === 'scambio' ? `<span class="chip pos">${ic('scintilla')} 5 curiosità</span>` : `<span class="chip neg">${ic('gemma')} −${x.prezzo}</span>`}</div>`).join('')}</div>` : ''}
+    ${dmosse.length ? `<h2>Dungeon${dal ? ' dall\'ultima sessione' : ''} (${dmosse.length})</h2><details class="box"><summary class="small">Tutte le mosse</summary>${dmosse.map((x) =>
+      `<p class="small">${quando(x.created_at)}${x.dadi?.length ? ` [${x.dadi.join(' ')}]` : ''} · ${esc(x.testo)}</p>`).join('')}</details>` : ''}`;
 }
 
 // ---- Opzioni ----
@@ -1431,6 +1623,34 @@ const azioni = {
     S.c.posizione = pos; render();
     toast(pos ? `Il gruppo ora è in ${pos}` : 'Segnaposto tolto');
   },
+  'debug-dungeon': async (el) => {
+    const { error } = await sb.rpc('debug_dungeon', { p_campaign: S.c.id, p_azione: el.dataset.azione });
+    if (error) return errore(error);
+    S.ultimaMossa = null; await caricaDatiCampagna(); render(); toast('Fatto');
+  },
+  dmossa: async (el) => {
+    const h = mioEroe(), az = el.dataset.az, arg = el.dataset.arg ?? null;
+    el.closest('.box').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const tira = az === 'agisci' || az === 'ispeziona';
+    const s = S.dungeon.vista.stanze[inDungeon(h).stanza];
+    const n = tira ? h[az === 'ispeziona' ? 'intuito' : arg] - inDungeon(h).malus - (s?.buio ? 1 : 0) : 0;
+    const [{ data, error }, strato] = await Promise.all([sb.rpc('mossa_dungeon', { p_hero: h.id, p_azione: az, p_arg: arg }), tira ? lancio(n, 1000) : null]);
+    if (error) { strato?.remove(); errore(error); await caricaDatiCampagna(); return render(); }
+    S.ultimaMossa = data;
+    await caricaDatiCampagna();
+    if (strato) { S.atterra = 'dungeon'; render(); S.atterra = null; atterra(strato, document.querySelector('.dungeon-esito')); }
+    else render();
+    document.querySelector('.dungeon-esito')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (data.vittoria) toast('Boss sconfitto! Il bottino è già nella scheda');
+    else if (data.svenuto) toast('Sei svenuto: domani ti risvegli all\'ingresso', true);
+  },
+  'genera-dungeon': () => { S.dungeonBozza = G.generaDungeon(); render(); },
+  'chiudi-dungeon': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per chiudere il dungeon')) return;
+    const { error } = await sb.rpc('chiudi_dungeon', { p_campaign: S.c.id });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render(); toast('Dungeon chiuso');
+  },
   'debug-gruppo': async (el) => {
     const { data, error } = await sb.rpc('debug_gruppo', { p_campaign: S.c.id, p_azione: el.dataset.azione });
     if (error) return errore(error);
@@ -1633,6 +1853,16 @@ const forms = {
     if (error) throw error;
     await caricaDatiCampagna(); render(); toast(`${D.BOTTEGHE[tipo].nome}: aperta fino al ${dataBreve(data)}`);
     avvisaGruppo('bottega');
+  },
+  dungeon: async (f) => {
+    const cod = f.cod.value, giorni = +f.giorni.value;
+    if (cod === 'casuale' && !S.dungeonBozza) throw new Error('Prima genera un dungeon');
+    const { error } = await sb.rpc('apri_dungeon', { p_campaign: S.c.id, p_cod: cod === 'casuale' ? null : cod,
+      p_def: cod === 'casuale' ? S.dungeonBozza : null, p_giorni: giorni });
+    if (error) throw error;
+    S.dungeonBozza = null;
+    await caricaDatiCampagna(); render(); toast(`${S.dungeon.nome}: aperto fino al ${dataBreve(S.dungeon.chiude)}`);
+    avvisaGruppo('dungeon');
   },
   tesoro: async (f) => {
     const riga = { campaign_id: S.c.id, casella: f.casella.value.trim().toUpperCase(), descrizione: f.descrizione.value.trim(), gemme: +f.gemme.value || 0, trovato_da: null, trovato_il: null, avvisato: false };

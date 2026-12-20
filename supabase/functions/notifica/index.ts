@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
       return json({ inviate });
     }
 
-    // Strada, bestia, bottega o saldi: lo chiama il master, avvisa tutti i giocatori della campagna
+    // Strada, bestia, bottega, saldi o dungeon: lo chiama il master, avvisa tutti i giocatori della campagna
     if (body.action === "gruppo") {
       const { data: c } = await admin.from("campaigns").select("master_id, name").eq("id", body.campaign_id).single();
       if (c?.master_id !== me) return json({ error: "non autorizzato" }, 403);
@@ -135,6 +135,9 @@ Deno.serve(async (req) => {
         payload = b?.tipo === "citta"
           ? { title: "🏪 La bottega di città è aperta", body: `${c.name}: c'è merce nuova in vetrina.`, url: `/#/c/${body.campaign_id}/bottega` }
           : { title: "🛒 È arrivato il mercante", body: `${c.name}: il mercante ambulante resta solo per pochi giorni.`, url: `/#/c/${body.campaign_id}/bottega` };
+      } else if (body.tipo === "dungeon") {
+        const { data: d } = await admin.from("dungeoni").select("nome").eq("campaign_id", body.campaign_id).eq("stato", "aperto").maybeSingle();
+        payload = { title: `🗝️ Si apre ${d?.nome ?? "un dungeon"}`, body: `${c.name}: 3 mosse al giorno per esplorarlo. Chi colpisce il boss vince un contenitore di cuori.`, url: `/#/c/${body.campaign_id}/dungeon` };
       } else if (body.tipo === "saldi") {
         payload = { title: "🏷️ Saldi in bottega!", body: `${c.name}: solo oggi tutto a metà prezzo.`, url: `/#/c/${body.campaign_id}/bottega` };
       } else return json({ error: "tipo sconosciuto" }, 400);
