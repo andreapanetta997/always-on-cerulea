@@ -452,13 +452,50 @@ export const TERRENI = {
 };
 export const terrenoDi = (pos) => (pos ? ZONE[pos[0]]?.[+pos.slice(1) - 1] : null);
 
-// Bottega: merce base del manuale (pag. 13, "Compri qualcosa?"). Uguale a _listino() sul server:
-// prezzi ed effetti si cambiano in tutti e due i posti, il server decide quello che si paga davvero.
+// Bottega: listino del manuale (pag. 13 e 28, oggetti generici pag. 29 a DD x10). Uguale a _listino() sul server:
+// prezzi e tipi si cambiano in tutti e due i posti, il server decide quello che si paga davvero.
+// tipo: cibo | pozione (in una bottiglia vuota, o si consuma subito) | bottiglia | contenitore | oggetto | borsa
+export const BASE = ['spuntino', 'pasto', 'bomba'];
 export const LISTINO = {
-  spuntino: { nome: 'Spuntino', prezzo: 5,  pix: 'mela',  effetti: { spuntini: 1 }, desc: 'Ripristina 1 cuore e 1 energia quando lo mangi.' },
-  pasto:    { nome: 'Pasto',    prezzo: 10, pix: 'carne', effetti: { pasti: 1 },    desc: 'Ripristina 3 cuori e 3 energie quando lo mangi.' },
-  bomba:    { nome: 'Bomba',    prezzo: 5,  pix: 'bomba', effetti: { bombe: 1 },    desc: 'Fa esplodere muri crepati o toglie 2 cuori a un mostro. Le bombe stanno tutte in una sacca da 1 slot.' },
+  spuntino: { nome: 'Spuntino', prezzo: 5,  tipo: 'cibo', pix: 'mela',  desc: 'Ripristina 1 cuore e 1 energia quando lo mangi.' },
+  pasto:    { nome: 'Pasto',    prezzo: 10, tipo: 'cibo', pix: 'carne', desc: 'Ripristina 3 cuori e 3 energie quando lo mangi.' },
+  bomba:    { nome: 'Bomba',    prezzo: 5,  tipo: 'cibo', pix: 'bomba', desc: 'Fa esplodere muri crepati o toglie 2 cuori a un mostro. Le bombe stanno tutte in una sacca da 1 slot.' },
+  pozione_energie:  { nome: 'Pozione di energie',  prezzo: 20, tipo: 'pozione', pix: 'pozione_verde', effetti: { energie: 99 }, desc: 'Ripristina tutte le energie.' },
+  pozione_cuori:    { nome: 'Pozione di cuori',    prezzo: 30, tipo: 'pozione', pix: 'pozione',       effetti: { cuori: 99 },   desc: 'Ripristina tutti i cuori.' },
+  vespa:            { nome: 'Vespa',               prezzo: 40, tipo: 'pozione', pix: 'vespa',         effetti: {},              desc: 'Liberata dalla bottiglia: +1D ai tiri di combattimento per questo round e il prossimo.' },
+  fatina:           { nome: 'Fatina',              prezzo: 40, tipo: 'pozione', pix: 'fatina',        effetti: { cuori: 99 },   desc: 'Ripristina tutti i cuori. In bottiglia si attiva da sola quando perdi i sensi.' },
+  pozione_vitalita: { nome: 'Pozione di vitalità', prezzo: 50, tipo: 'pozione', pix: 'pozione_viola', effetti: { cuori: 99, energie: 99 }, desc: 'Ripristina tutti i cuori e le energie.' },
+  bottiglia:        { nome: 'Bottiglia',           prezzo: 120, tipo: 'bottiglia', pix: 'bottiglia', desc: 'Può contenere una pozione, una vespa o una fatina. Occupa 1 slot.' },
+  contenitore_energie: { nome: 'Contenitore di energie', prezzo: 100, tipo: 'contenitore', pix: 'energia_max', desc: '+1 energia massima e ripristina tutte le energie.' },
+  contenitore_cuori:   { nome: 'Contenitore di cuori',   prezzo: 150, tipo: 'contenitore', pix: 'cuore_max',   desc: '+1 cuore massimo e ripristina tutti i cuori.' },
+  g11: { nome: 'Chiave Particolare',   prezzo: 110, tipo: 'oggetto', pix: 'chiave', desc: 'Apre solo una serratura particolare.' },
+  g13: { nome: 'Bracciale del Potere', prezzo: 130, tipo: 'oggetto', pix: 'scrigno', desc: '+1D ai tiri di Forza non in combattimento.' },
+  g14: { nome: "Scudo dell'Eroe",      prezzo: 140, tipo: 'oggetto', pix: 'scrigno', desc: '+1D ai tiri di difendersi.' },
+  g21: { nome: 'Verga da Rabdomante',  prezzo: 210, tipo: 'oggetto', pix: 'scrigno', desc: 'Vibra nelle stanze in cui è nascosto qualcosa.' },
+  g22: { nome: 'Flauto Magico',        prezzo: 220, tipo: 'oggetto', pix: 'scrigno', desc: 'Evoca un portale per la città più vicina.' },
+  borsa_grande: { nome: 'Borsa Grande', prezzo: 230, tipo: 'borsa', pix: 'borsa', desc: '8 slot invece di 4. Sostituisce la borsa piccola.' },
+  g24: { nome: "Tunica dell'Eroe",     prezzo: 240, tipo: 'oggetto', pix: 'scrigno', desc: '+1D ai tiri di acrobazia non in combattimento.' },
+  g31: { nome: 'Anello Elettrico',     prezzo: 310, tipo: 'oggetto', pix: 'scrigno', desc: "Immunità all'elettricità." },
+  g32: { nome: 'Anello del Gelo',      prezzo: 320, tipo: 'oggetto', pix: 'scrigno', desc: 'Immunità al freddo.' },
+  g33: { nome: 'Anello delle Fiamme',  prezzo: 330, tipo: 'oggetto', pix: 'scrigno', desc: 'Immunità al fuoco.' },
+  g34: { nome: "Arco dell'Eroe",       prezzo: 340, tipo: 'oggetto', pix: 'scrigno', desc: '+1D ad attaccare a distanza. Frecce illimitate.' },
+  g41: { nome: "Spada dell'Eroe",      prezzo: 410, tipo: 'oggetto', pix: 'scrigno', desc: '+1D ad attaccare in mischia.' },
+  g42: { nome: "Armatura dell'Eroe",   prezzo: 420, tipo: 'oggetto', pix: 'scrigno', desc: 'Quando perdi un cuore, ne perdi mezzo.' },
+  g43: { nome: 'Spada Grande',         prezzo: 430, tipo: 'oggetto', pix: 'scrigno', desc: 'Gli attacchi riusciti tolgono 2 cuori ai mostri.' },
+  g44: { nome: 'Maschera da Mostro',   prezzo: 440, tipo: 'oggetto', pix: 'scrigno', desc: 'I mostri (non i boss) ti ignorano finché non attacchi.' },
 };
+// oggetti speciali (pag. 30): non si comprano, si vendono a DD x5 (come _speciali() sul server)
+export const SPECIALI_DD = { 'Lanterna': 11, 'Arco': 12, 'Boomerang': 13, 'Mantello Magico': 14, 'Martello Grande': 21, 'Rampino': 22,
+  'Stivali di Piume': 23, 'Ventaglio Magico': 24, 'Bastone del Controllo': 31, 'Lente della Verità': 32, 'Bastone del Fulmine': 33,
+  'Bastone del Ghiaccio': 34, 'Bastone del Fuoco': 41, 'Scudo a Specchio': 42, 'Cappello Rimpicciolente': 43, 'Disco Fluttuante': 44 };
+// quanto paga il mercante per un oggetto della borsa (come _valore_vendita sul server); null = non lo compra
+export function valoreVendita(nome) {
+  if (nome === 'Bottiglia vuota') return 60;
+  if (nome.startsWith('Bottiglia: ')) { const x = Object.values(LISTINO).find((v) => v.nome === nome.slice(11)); return 60 + (x ? Math.floor(x.prezzo / 2) : 0); }
+  const g = Object.values(LISTINO).find((v) => v.tipo === 'oggetto' && v.nome === nome);
+  if (g) return Math.floor(g.prezzo / 2);
+  return SPECIALI_DD[nome] ? SPECIALI_DD[nome] * 5 : null;
+}
 export const BOTTEGHE = {
   ambulante: { nome: 'Mercante ambulante', arrivo: 'È arrivato il mercante ambulante' },
   citta:     { nome: 'Bottega di città',   arrivo: 'La bottega di città è aperta' },

@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
       } else if (body.tipo === "bottega") {
         const { data: b } = await admin.from("botteghe").select("tipo").eq("campaign_id", body.campaign_id).maybeSingle();
         payload = b?.tipo === "citta"
-          ? { title: "🏪 La bottega di città è aperta", body: `${c.name}: spuntini, pasti e bombe in vendita.`, url: `/#/c/${body.campaign_id}/bottega` }
+          ? { title: "🏪 La bottega di città è aperta", body: `${c.name}: c'è merce nuova in vetrina.`, url: `/#/c/${body.campaign_id}/bottega` }
           : { title: "🛒 È arrivato il mercante", body: `${c.name}: il mercante ambulante resta solo per pochi giorni.`, url: `/#/c/${body.campaign_id}/bottega` };
       } else return json({ error: "tipo sconosciuto" }, 400);
       const { data: eroi } = await admin.from("heroes").select("player_id").eq("campaign_id", body.campaign_id);
