@@ -53,6 +53,7 @@ export const EFFETTI = {
   chiavi:      { nome: 'Chiavi',             icona: '⚿', num: true, pix: 'chiave' },
   spuntini:    { nome: 'Spuntini',           icona: '🍎', num: true, pix: 'mela' },
   pasti:       { nome: 'Pasti',              icona: '🍖', num: true, pix: 'carne' },
+  bombe:       { nome: 'Bombe',              icona: '💣', num: true, pix: 'bomba' },
   cuori_max:   { nome: 'Contenitore di cuori', icona: '❤', num: true, pix: 'cuore_max' },
   energie_max: { nome: 'Contenitore di energie', icona: '✧', num: true, pix: 'energia_max' },
   frammenti:   { nome: 'Frammenti della Trinità', icona: '▲', num: true, pix: 'frammento' },
@@ -450,3 +451,15 @@ export const TERRENI = {
   C: { nome: 'Città', gioco: 'oste' },
 };
 export const terrenoDi = (pos) => (pos ? ZONE[pos[0]]?.[+pos.slice(1) - 1] : null);
+
+// Bottega: merce base del manuale (pag. 13, "Compri qualcosa?"). Uguale a _listino() sul server:
+// prezzi ed effetti si cambiano in tutti e due i posti, il server decide quello che si paga davvero.
+export const LISTINO = {
+  spuntino: { nome: 'Spuntino', prezzo: 5,  pix: 'mela',  effetti: { spuntini: 1 }, desc: 'Ripristina 1 cuore e 1 energia quando lo mangi.' },
+  pasto:    { nome: 'Pasto',    prezzo: 10, pix: 'carne', effetti: { pasti: 1 },    desc: 'Ripristina 3 cuori e 3 energie quando lo mangi.' },
+  bomba:    { nome: 'Bomba',    prezzo: 5,  pix: 'bomba', effetti: { bombe: 1 },    desc: 'Fa esplodere muri crepati o toglie 2 cuori a un mostro. Le bombe stanno tutte in una sacca da 1 slot.' },
+};
+export const BOTTEGHE = {
+  ambulante: { nome: 'Mercante ambulante', arrivo: 'È arrivato il mercante ambulante' },
+  citta:     { nome: 'Bottega di città',   arrivo: 'La bottega di città è aperta' },
+};

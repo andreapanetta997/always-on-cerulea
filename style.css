@@ -383,3 +383,10 @@ button.opzione.vota.scelta { background: var(--oro); }
 .ritratto-box.colpita > * { animation: colpita .5s steps(6); }
 @keyframes colpita { 0%, 100% { translate: 0; filter: none; } 20% { translate: -6px 0; filter: sepia(1) saturate(6) hue-rotate(-30deg); } 40% { translate: 6px 0; } 60% { translate: -4px 0; filter: sepia(1) saturate(6) hue-rotate(-30deg); } 80% { translate: 3px 0; } }
 @media (prefers-reduced-motion: reduce) { .ritratto-box.colpita > * { animation: none; } }
+
+/* Bottega: una riga per articolo, icona grande a sinistra e prezzo a destra */
+.bottega .articolo { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 2px dashed #c9b68a; }
+.bottega .articolo:last-child { border-bottom: none; }
+.bottega .articolo-ic { font-size: 30px; line-height: 0; }
+.bottega .articolo button { min-width: 6.5em; white-space: nowrap; }
+.bottega .articolo .grow { flex: 1; }
