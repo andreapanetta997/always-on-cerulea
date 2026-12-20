@@ -745,7 +745,8 @@ const ATTACCHI = {
 function boxBestia(eroe) {
   const b = S.bestia, m = isMaster(), oggi = giornoRoma();
   const evoca = m ? `<form data-form="bestia" class="stack" style="margin-top:10px">
-      <div class="row"><input name="nome" placeholder="Nome (es. Lupo grigio)" maxlength="40" required class="grow" aria-label="Nome della bestia">
+      <div class="row"><input name="nome" placeholder="Nome (es. Lupo grigio)" maxlength="40" required class="grow" aria-label="Nome della bestia" list="nomi-bestia">
+      <datalist id="nomi-bestia"><option value="Lupo grigio"><option value="Cinghiale"><option value="Vedova Nera"><option value="Drago"><option value="Golem"></datalist>
       <input name="pv" type="number" min="5" max="500" value="${10 * Math.max(1, S.eroi.length)}" aria-label="Punti vita" style="width:5em"> <span class="small">PV</span></div>
       <button type="submit">${b && bestiaViva() ? 'Sostituisci con una nuova bestia' : 'Fai comparire la bestia'}</button>
     </form>` : '';

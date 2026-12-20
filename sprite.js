@@ -175,9 +175,10 @@ const LUPO_COLORI = {"G": "#8f8fa3", "g": "#5e5e74", "W": "#d6d6e2", "R": "#ff2a
 
 
 // il nome scelto dal master decide il disegno; altrimenti uno fisso per quella bestia
+const BESTIE = ['lupo', 'cinghiale', 'vedova', 'drago', 'golem']; // le ultime quattro sono PNG in sprite/bestie/
 export const ritrattoBestia = (nome = '', id = '', morta = false) => {
-  const n = nome.toLowerCase();
-  const lupo = n.includes('lupo') ? true : n.includes('cinghiale') ? false : [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 2 === 0;
-  if (!lupo) return '<img class="ritratto" src="/sprite/bestie/cinghiale.png" alt="">';
+  const n = nome.toLowerCase().replace('ragno', 'vedova');
+  const tipo = BESTIE.find((b) => n.includes(b)) ?? BESTIE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % BESTIE.length];
+  if (tipo !== 'lupo') return `<img class="ritratto" src="/sprite/bestie/${tipo}.png" alt="">`;
   return pixelArt(morta ? LUPO_MORTA : LUPO, { K, ...LUPO_COLORI }, 5, 'pix ritratto');
 };
