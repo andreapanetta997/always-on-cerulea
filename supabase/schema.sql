@@ -762,4 +762,4 @@ alter publication supabase_realtime add table public.campaigns, public.heroes, p
 -- $c$);
 
 -- ============================ BOTTEGA (20/12/2026) ============================
--- In un progetto nuovo: esegui anche supabase/migrations/20261220_bottega.sql dopo questo file.
+-- In un progetto nuovo: esegui anche le migrazioni in supabase/migrations/ (20261220, 20261221, 20261222) dopo questo file, in ordine.

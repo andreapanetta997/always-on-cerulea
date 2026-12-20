@@ -179,8 +179,8 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outli
 .esito-editor { background: rgba(0,0,0,.18); padding: 8px 10px; margin: 8px 0; }
 .esito-editor .titolo { font-family: var(--pixel); font-size: 9px; }
 .effetto-riga { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
-.effetto-riga select { flex: 1.4; }
-.effetto-riga input { flex: 1; width: auto; }
+.effetto-riga select { flex: 1.4 1 0; min-width: 0; }
+.effetto-riga input { flex: 1 1 0; width: auto; min-width: 0; }
 
 /* Toast */
 #toast {
@@ -390,3 +390,5 @@ button.opzione.vota.scelta { background: var(--oro); }
 .bottega .articolo-ic { font-size: 30px; line-height: 0; }
 .bottega .articolo button { min-width: 6.5em; white-space: nowrap; }
 .bottega .articolo .grow { flex: 1; }
+.bottega .saldi { background: #ffcf4a; color: #3a2c5e; padding: 6px 10px; border: 2px solid #3a2c5e; }
+.bottega .articolo s { opacity: .6; }

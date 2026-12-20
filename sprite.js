@@ -161,6 +161,9 @@ const ICONE = {
   fatina: [['W.....W', 'WW.P.WW', '.WWPWW.', '..PPP..', '.WWPWW.', 'WW...WW', 'W.....W'], { W: '#d8f6ff', P: '#f4a0c0' }],
   borsa: [['..KKK..', '.K...K.', 'KKKKKKK', 'KBBYBBK', 'KBBBBBK', 'KBBBBbK', '.KKKKK.'], { B: '#a0703a', b: '#7a4a22', Y: '#ffcf4a' }],
   scrigno: [['.KKKKKK.', 'KBBBBBBK', 'KBBBBBBK', 'KKKYYKKK', 'KBBYYBBK', 'KBBBBBBK', 'KKKKKKKK'], { B: '#a0703a', Y: '#ffcf4a' }],
+  pala: [['....KKK', '....KWK', '...KBK.', '..KBK..', '.KGK...', 'KGGGK..', 'KGGK...', '.KK....'], { B: '#8a5a2a', W: '#e0b878', G: '#c8cce0' }],
+  amuleto: [['K.....K', '.K...K.', '..KKK..', '.KBGBK.', 'KBGGGBK', '.KBGBK.', '..KKK..'], { B: '#8a5a2a', G: '#3ddc84' }],
+  saldi: [['..KKKKK', '.KYYYYK', 'KYYKYYK', 'KYYYYYK', 'KYYYYK.', 'KYYYK..', 'KKKK...'], { Y: '#ffcf4a' }],
   croce: [['K...K', '.K.K.', '..K..', '.K.K.', 'K...K'], { K: '#c0303a' }],
 };
 // Icona pixel in linea col testo; nome sconosciuto = stringa vuota
