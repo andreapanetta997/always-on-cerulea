@@ -153,6 +153,14 @@ const ICONE = {
   elmo: [['..KKKK..', '.KGGGGK.', 'KGWGGGGK', 'KGGGGGGK', 'KKKKKKKK', 'KGGKKGGK', '.KGGGGK.', '..KKKK..'], { G: '#c8cce0', W: '#ffffff' }],
   bomba: [['.....Y.', '....KO.', '..KKK..', '.KBWBBK', 'KBWBBBK', 'KBBBBBK', 'KBBBBbK', '.KBBbK.', '..KKK..'], { B: '#3a4070', b: '#262a4a', W: '#8a90b8', Y: '#ffcf4a', O: '#ff8a3a' }],
   bottega: [['RWRWRWRWR', 'RWRWRWRWR', '.KKKKKKK.', '.KBBBBBK.', '.KBGBYBK.', '.KBBBBBK.', 'KKKKKKKKK', 'KMMMMMMMK', 'KKKKKKKKK'], { R: '#e84048', W: '#f4ead2', B: '#3a2c5e', G: '#4fd1ff', Y: '#ffcf4a', M: '#a0703a' }],
+  pozione: [['..KKK..', '..KWK..', '.KWRRK.', 'KRRWRRK', 'KRRRRRK', 'KRRRRrK', '.KRRrK.', '..KKK..'], { W: '#ffd0d0', R: '#e84048', r: '#a8323a' }],
+  pozione_verde: [['..KKK..', '..KWK..', '.KWGGK.', 'KGGWGGK', 'KGGGGGK', 'KGGGGgK', '.KGGgK.', '..KKK..'], { W: '#d8ffe8', G: '#3ddc84', g: '#1f9a58' }],
+  pozione_viola: [['..KKK..', '..KWK..', '.KWVVK.', 'KVVWVVK', 'KVVVVVK', 'KVVVVvK', '.KVVvK.', '..KKK..'], { W: '#f0d8ff', V: '#a860e8', v: '#6a34a8' }],
+  bottiglia: [['..KKK..', '..KWK..', '.KW..K.', 'KW....K', 'K.....K', 'K....wK', '.K..wK.', '..KKK..'], { W: '#ffffff', w: '#c8cce0' }],
+  vespa: [['.WW.WW.', '.WWKWW.', '..KYK..', '.KYKYK.', 'KYKYKYK', '.KYKYK.', '..KKK..'], { W: '#d8f6ff', Y: '#ffcf4a' }],
+  fatina: [['W.....W', 'WW.P.WW', '.WWPWW.', '..PPP..', '.WWPWW.', 'WW...WW', 'W.....W'], { W: '#d8f6ff', P: '#f4a0c0' }],
+  borsa: [['..KKK..', '.K...K.', 'KKKKKKK', 'KBBYBBK', 'KBBBBBK', 'KBBBBbK', '.KKKKK.'], { B: '#a0703a', b: '#7a4a22', Y: '#ffcf4a' }],
+  scrigno: [['.KKKKKK.', 'KBBBBBBK', 'KBBBBBBK', 'KKKYYKKK', 'KBBYYBBK', 'KBBBBBBK', 'KKKKKKKK'], { B: '#a0703a', Y: '#ffcf4a' }],
   croce: [['K...K', '.K.K.', '..K..', '.K.K.', 'K...K'], { K: '#c0303a' }],
 };
 // Icona pixel in linea col testo; nome sconosciuto = stringa vuota

@@ -206,3 +206,12 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Dove si vede:** scheda Bottega per i giocatori solo mentre è aperta, avviso in Avventure, acquisti nel Diario del master (tabella `acquisti`).
 - **Da fare (seconda parte):** vetrina della bottega di città (1D+1 articoli dal listino di pag. 28), bottiglie e pozioni, vendita, poi extra dell'app, collezionista, saldi e articoli del master. Design completo nel Claude Doc "Negozio delle gemme: bozza di design".
 - **Migrazione:** `supabase/migrations/20261220_bottega.sql`, da eseguire una volta nell'SQL editor prima di pubblicare l'app.
+
+## Bottega, seconda parte (20/12/2026)
+
+- **Bottega di città:** oltre a spuntino, pasto e bomba, `apri_bottega` tira 1D+1 volte sulla tabella "Oggetti del negozio" del manuale (pag. 28, `_tira_negozio`); 41–44 = oggetto generico casuale (pag. 29) a DD ×10 gemme. "Riapri da oggi" rifà i tiri.
+- **Listino completo** in `data.js` (`LISTINO`) e `_listino()` sul server, con un tipo per articolo: cibo, pozione, bottiglia, contenitore, oggetto, borsa.
+- **Bottiglie:** pozioni, vespa e fatina vanno nella prima "Bottiglia vuota" della borsa ("Bottiglia: Pozione di cuori"); senza bottiglia pozioni e fatina si consumano subito, la vespa non si può comprare. Nella scheda il pulsante "Usa …" la svuota e applica l'effetto.
+- **Borsa grande** si compra a 230 gemme; **contenitori** alzano i massimi dal server.
+- **Vendi** (`vendi`): merce del negozio a metà prezzo, oggetti generici e speciali a DD ×5 (`_valore_vendita`, uguale a `valoreVendita` in `data.js`). Armi della stirpe e oggetti degli scenari non si vendono: li valuta il master. Le vendite finiscono in `acquisti` con `tipo = 'vendita'` e nel Diario.
+- **Migrazione:** `supabase/migrations/20261221_bottega_2.sql`.

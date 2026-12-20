@@ -679,7 +679,8 @@ function schedaEroe(h, modificabile) {
       <div class="row" style="margin-top:10px"><label class="row small" style="margin:0"><input type="checkbox" style="width:auto" data-act-change="borsa" data-h="${h.id}" ${h.borsa_grande ? 'checked' : ''}> Borsa grande (8 slot)</label></div>` : ''}
     ${modificabile ? `<div class="row" style="margin-top:12px">
       <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="spuntini" ${h.spuntini ? '' : 'disabled'}>Mangia spuntino</button>
-      <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="pasti" ${h.pasti ? '' : 'disabled'}>Mangia pasto</button></div>` : ''}
+      <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="pasti" ${h.pasti ? '' : 'disabled'}>Mangia pasto</button>
+      ${h.oggetti.map((o, i) => (o.startsWith('Bottiglia: ') ? `<button class="mini secondario" data-act="usa-bottiglia" data-h="${h.id}" data-i="${i}">${o.includes('Vespa') ? 'Libera' : 'Usa'} ${esc(o.slice(11).toLowerCase())}</button>` : '')).join('')}</div>` : ''}
   </div>`;
 }
 
@@ -811,40 +812,77 @@ const bottegaAperta = () => !!S.bottega && giornoRoma() >= S.bottega.apre && gio
 // le bombe stanno tutte in una sacca che occupa 1 slot
 const slotUsati = (h) => h.oggetti.length + (h.bombe > 0 ? 1 : 0);
 const nomeArticolo = (a) => D.LISTINO[a]?.nome || a;
+const capienza = (h) => (h.borsa_grande ? 8 : 4);
+// perché un articolo non si può comprare ('' = si può) e dove andrà
+function statoArticolo(eroe, a) {
+  const x = D.LISTINO[a], pieno = slotUsati(eroe) >= capienza(eroe), bottiglia = eroe.oggetti.includes('Bottiglia vuota');
+  if (eroe.gemme < x.prezzo) return { perche: `Mancano ${x.prezzo - eroe.gemme}` };
+  if (x.tipo === 'borsa' && eroe.borsa_grande) return { perche: 'Ce l\'hai già' };
+  if ((x.tipo === 'oggetto' || x.tipo === 'bottiglia' || (a === 'bomba' && !eroe.bombe)) && pieno) return { perche: 'Borsa piena' };
+  if (x.tipo === 'pozione') {
+    if (bottiglia) return { perche: '', nota: 'Andrà nella tua bottiglia vuota.' };
+    if (a === 'vespa') return { perche: 'Serve bottiglia', nota: 'Senza una bottiglia vuota la vespa vola via.' };
+    return { perche: '', nota: 'Senza bottiglia vuota la consumi subito.' };
+  }
+  return { perche: '' };
+}
+function rigaArticolo(eroe, a) {
+  const x = D.LISTINO[a], { perche, nota } = statoArticolo(eroe, a);
+  return `<div class="articolo">
+    <span class="articolo-ic">${ic(x.pix)}</span>
+    <span class="grow"><b>${esc(x.nome)}</b><br><span class="small">${esc(x.desc)}</span>${nota ? `<br><span class="small muted">${nota}</span>` : ''}</span>
+    <button class="mini" data-act="compra" data-articolo="${a}" ${perche ? 'disabled' : ''} aria-label="Compra ${esc(x.nome)} per ${x.prezzo} gemme">${perche || `${ic('gemma')} ${x.prezzo}`}</button>
+  </div>`;
+}
+// cose che il mercante compra: cibo e bombe a metà prezzo, oggetti della borsa secondo il manuale (data.js valoreVendita)
+function daVendere(eroe) {
+  const l = [];
+  for (const [a, campo] of [['spuntino', 'spuntini'], ['pasto', 'pasti'], ['bomba', 'bombe']]) {
+    if (eroe[campo] > 0) l.push({ cosa: a, nome: `${D.LISTINO[a].nome} (ne hai ${eroe[campo]})`, pix: D.LISTINO[a].pix, valore: Math.floor(D.LISTINO[a].prezzo / 2) });
+  }
+  for (const o of [...new Set(eroe.oggetti)]) {
+    const v = D.valoreVendita(o);
+    if (v != null) l.push({ cosa: o, nome: o, pix: o.startsWith('Bottiglia') ? 'bottiglia' : 'scrigno', valore: v });
+  }
+  return l;
+}
 function tabBottega(eroe) {
   const b = S.bottega;
   if (!bottegaAperta()) return `<div class="box vuoto-stato">${ic('bottega')}Il banco è vuoto: la bottega è chiusa.<br>Te lo dirà il master quando arriva il prossimo mercante.</div>`;
-  const pieno = slotUsati(eroe) >= (eroe.borsa_grande ? 8 : 4);
   const miei = S.acquisti.filter((x) => x.hero_id === eroe.id && x.created_at >= b.created_at);
+  const vetrina = b.articoli.filter((a) => D.LISTINO[a] && !D.BASE.includes(a));
+  const vendibili = daVendere(eroe);
   return `<div class="box pergamena bottega">
     <h2 style="margin-top:0">${ic('bottega')} ${D.BOTTEGHE[b.tipo].nome}</h2>
-    <p class="small">Resta fino al <b>${dataBreve(b.chiude)}</b>. Hai <b>${ic('gemma')} ${eroe.gemme} gemme</b>.</p>
-    <div class="stack">${b.articoli.filter((a) => D.LISTINO[a]).map((a) => {
-      const x = D.LISTINO[a], poche = eroe.gemme < x.prezzo, senzaPosto = a === 'bomba' && !eroe.bombe && pieno;
-      const perche = poche ? `Mancano ${x.prezzo - eroe.gemme}` : senzaPosto ? 'Borsa piena' : '';
-      return `<div class="articolo">
-        <span class="articolo-ic">${ic(x.pix)}</span>
-        <span class="grow"><b>${esc(x.nome)}</b><br><span class="small">${esc(x.desc)}</span></span>
-        <button class="mini" data-act="compra" data-articolo="${a}" ${perche ? 'disabled' : ''} aria-label="Compra ${esc(x.nome)} per ${x.prezzo} gemme">${perche || `${ic('gemma')} ${x.prezzo}`}</button>
-      </div>`;
-    }).join('')}</div>
+    <p class="small">Resta fino al <b>${dataBreve(b.chiude)}</b>. Hai <b>${ic('gemma')} ${eroe.gemme} gemme</b> e la borsa ${eroe.borsa_grande ? 'grande' : 'piccola'} (${slotUsati(eroe)}/${capienza(eroe)}).</p>
+    ${vetrina.length ? `<h3>Vetrina</h3><div class="stack">${vetrina.map((a) => rigaArticolo(eroe, a)).join('')}</div><h3>Sempre in vendita</h3>` : ''}
+    <div class="stack">${D.BASE.filter((a) => b.articoli.includes(a)).map((a) => rigaArticolo(eroe, a)).join('')}</div>
     <p class="small muted">Tocca il prezzo due volte per comprare. Quello che compri va subito nella scheda.</p>
-    ${miei.length ? `<p class="small">Hai comprato: ${miei.map((x) => `${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))}`).join(', ')}.</p>` : ''}
+    ${miei.length ? `<p class="small">Questa volta: ${miei.map((x) => `${x.tipo === 'vendita' ? 'venduto ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))}`).join(', ')}.</p>` : ''}
+  </div>
+  <div class="box pergamena bottega">
+    <h2 style="margin-top:0">${ic('gemma')} Vendi</h2>
+    <p class="small">Il mercante paga metà prezzo la sua merce e il valore del manuale per gli oggetti generici e speciali. Le armi e gli oggetti trovati negli scenari li valuta il master.</p>
+    <div class="stack">${vendibili.map((v) => `<div class="articolo">
+      <span class="articolo-ic">${ic(v.pix)}</span><span class="grow"><b>${esc(v.nome)}</b></span>
+      <button class="mini secondario" data-act="vendi" data-cosa="${esc(v.cosa)}" aria-label="Vendi ${esc(v.nome)} per ${v.valore} gemme">+${v.valore} ${ic('gemma')}</button></div>`).join('') || '<p class="small muted">Niente che il mercante voglia comprare.</p>'}</div>
   </div>`;
 }
 function boxBottegaMaster() {
   const b = S.bottega, aperta = bottegaAperta();
   const fatti = aperta ? S.acquisti.filter((x) => x.created_at >= b.created_at) : [];
+  const vetrina = aperta ? b.articoli.filter((a) => !D.BASE.includes(a)) : [];
   return `<div class="box pergamena">
     <h2 style="margin-top:0">${ic('bottega')} Bottega</h2>
     ${aperta ? `<p><b>${D.BOTTEGHE[b.tipo].nome}</b> · resta fino al <b>${dataBreve(b.chiude)}</b>.</p>
-      <p class="small">${fatti.length ? fatti.map((x) => `${esc(eroeDi(x.hero_id)?.name || '?')}: ${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} (${x.prezzo} gemme)`).join('<br>') : 'Nessun acquisto finora.'}</p>
+      ${b.tipo === 'citta' ? `<p class="small">Vetrina: ${vetrina.map((a) => `${esc(nomeArticolo(a))} (${D.LISTINO[a]?.prezzo})`).join(', ') || 'solo merce base (i tiri hanno dato doppioni)'}.</p>` : ''}
+      <p class="small">${fatti.length ? fatti.map((x) => `${esc(eroeDi(x.hero_id)?.name || '?')}: ${x.tipo === 'vendita' ? 'vende ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} (${x.tipo === 'vendita' ? '+' : ''}${x.prezzo} gemme)`).join('<br>') : 'Nessun acquisto finora.'}</p>
       <button class="secondario full" data-act="chiudi-bottega">Chiudi la bottega ora</button>`
-    : `<p class="small muted">In viaggio fai arrivare il mercante ambulante, in un villaggio o in una città apri la bottega di città. Vendono spuntini (5 gemme), pasti (10) e bombe (5) come nel manuale. I giocatori ricevono una notifica.</p>`}
+    : `<p class="small muted">In viaggio fai arrivare il mercante ambulante: spuntini (5 gemme), pasti (10) e bombe (5). In un villaggio o in una città apri la bottega di città: in più tira 1D+1 articoli sulla tabella del manuale (pozioni, bottiglie, contenitori, oggetti generici). I giocatori ricevono una notifica.</p>`}
     <form data-form="bottega" class="stack" style="margin-top:10px">
       <div class="row"><select name="tipo" class="grow" aria-label="Tipo di bottega">${Object.entries(D.BOTTEGHE).map(([k, t]) => `<option value="${k}" ${k === (['V', 'C'].includes(D.terrenoDi(S.c.posizione)) ? 'citta' : 'ambulante') ? 'selected' : ''}>${t.nome}</option>`).join('')}</select>
       <input name="giorni" type="number" min="1" max="7" value="3" aria-label="Giorni di apertura" style="width:4em"> <span class="small">giorni</span></div>
-      <button type="submit">${aperta ? 'Riapri da oggi' : 'Apri la bottega'}</button>
+      <button type="submit">${aperta ? 'Riapri da oggi (nuovi tiri)' : 'Apri la bottega'}</button>
     </form>
   </div>`;
 }
@@ -1045,7 +1083,7 @@ function tabDiario() {
     ${giocate.length ? `<h2>Minigiochi${dal ? ' dall\'ultima sessione' : ''} (${giocate.length})</h2><div class="box">${giocate.map((g) =>
       `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}
     ${spese.length ? `<h2>Bottega${dal ? ' dall\'ultima sessione' : ''} (${spese.length})</h2><div class="box">${spese.map((x) =>
-      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} · ${quando(x.created_at)}</span><span class="chip neg">${ic('gemma')} −${x.prezzo}</span></div>`).join('')}</div>` : ''}`;
+      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${x.tipo === 'vendita' ? 'vende ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} · ${quando(x.created_at)}</span>${x.tipo === 'vendita' ? `<span class="chip pos">${ic('gemma')} +${x.prezzo}</span>` : `<span class="chip neg">${ic('gemma')} −${x.prezzo}</span>`}</div>`).join('')}</div>` : ''}`;
 }
 
 // ---- Opzioni ----
@@ -1360,9 +1398,27 @@ const azioni = {
     const h = mioEroe(), a = el.dataset.articolo, x = D.LISTINO[a];
     if (!confermato(el, `Tocca di nuovo per comprare ${x.nome.toLowerCase()} a ${x.prezzo} gemme`)) return;
     el.disabled = true;
-    const { error } = await sb.rpc('compra', { p_hero: h.id, p_articolo: a, p_quanti: 1 });
-    if (error) errore(error); else toast(`${x.nome} comprat${a === 'spuntino' || a === 'pasto' ? 'o' : 'a'}! −${x.prezzo} gemme`);
+    const { data, error } = await sb.rpc('compra', { p_hero: h.id, p_articolo: a, p_quanti: 1 });
+    if (error) errore(error);
+    else toast(data.dove === 'bottiglia' ? `${x.nome} nella bottiglia! −${x.prezzo} gemme` : data.dove === 'subito' ? `${x.nome} usata subito! −${x.prezzo} gemme` : `Comprato: ${x.nome}! −${x.prezzo} gemme`);
     await caricaDatiCampagna(); render();
+  },
+  vendi: async (el) => {
+    const h = mioEroe(), cosa = el.dataset.cosa;
+    if (!confermato(el, `Tocca di nuovo per vendere ${D.LISTINO[cosa]?.nome.toLowerCase() || cosa}`)) return;
+    el.disabled = true;
+    const { data, error } = await sb.rpc('vendi', { p_hero: h.id, p_cosa: cosa });
+    if (error) errore(error); else toast(`Venduto! +${data.guadagno} gemme`);
+    await caricaDatiCampagna(); render();
+  },
+  // bottiglia piena nella scheda: si usa e torna vuota (la vespa e la fatina contano in sessione)
+  'usa-bottiglia': (el) => {
+    const h = eroeDi(el.dataset.h), i = +el.dataset.i, nome = h.oggetti[i]?.slice(11);
+    const x = Object.values(D.LISTINO).find((v) => v.nome === nome);
+    if (!x) return;
+    const e = x.effetti || {}, oggetti = h.oggetti.map((o, j) => (j === i ? 'Bottiglia vuota' : o));
+    aggiornaEroe(h.id, { oggetti, cuori: e.cuori ? h.cuori_max : h.cuori, energie: e.energie ? h.energie_max : h.energie });
+    toast(e.cuori || e.energie ? `${x.nome}: ${[e.cuori && 'cuori', e.energie && 'energie'].filter(Boolean).join(' ed ')} al massimo!` : `${x.nome} liberata!`);
   },
   'chiudi-bottega': async (el) => {
     if (!confermato(el, 'Tocca di nuovo per chiudere la bottega')) return;
