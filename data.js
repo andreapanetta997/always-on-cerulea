@@ -483,7 +483,16 @@ export const LISTINO = {
   g42: { nome: "Armatura dell'Eroe",   prezzo: 420, tipo: 'oggetto', pix: 'scrigno', desc: 'Quando perdi un cuore, ne perdi mezzo.' },
   g43: { nome: 'Spada Grande',         prezzo: 430, tipo: 'oggetto', pix: 'scrigno', desc: 'Gli attacchi riusciti tolgono 2 cuori ai mostri.' },
   g44: { nome: 'Maschera da Mostro',   prezzo: 440, tipo: 'oggetto', pix: 'scrigno', desc: 'I mostri (non i boss) ti ignorano finché non attacchi.' },
+  // extra dell'app (non nel manuale): solo dal mercante ambulante, diventano un segno che minigiochi e bestia consumano
+  esca:    { nome: 'Esca luccicante',      prezzo: 5,  tipo: 'aiuto', pix: 'amo',      desc: 'Alla prossima pesca il galleggiante resta sotto il doppio del tempo.' },
+  pala:    { nome: 'Pala robusta',         prezzo: 5,  tipo: 'aiuto', pix: 'pala',     desc: 'Nelle sabbie o sul ghiaccio il primo colpo è senza rischio.' },
+  dado:    { nome: "Dado dell'oste",       prezzo: 5,  tipo: 'aiuto', pix: 'dado',     desc: "Con l'oste ritiri il tuo primo dado, una volta." },
+  amuleto: { nome: 'Amuleto di corteccia', prezzo: 10, tipo: 'aiuto', pix: 'amuleto',  desc: 'Il primo contrattacco della bestia non ti toglie il cuore.' },
+  mappa:   { nome: 'Mappa sgualcita',      prezzo: 10, tipo: 'aiuto', pix: 'mappa',    desc: 'Rivela la riga in cui è nascosto il tesoro della settimana.' },
 };
+export const EXTRA = ['esca', 'pala', 'dado', 'amuleto', 'mappa'];
+// saldi del master: metà prezzo per difetto (come _prezzo sul server)
+export const prezzoDelGiorno = (prezzo, saldi) => (saldi ? Math.floor(prezzo / 2) : prezzo);
 // oggetti speciali (pag. 30): non si comprano, si vendono a DD x5 (come _speciali() sul server)
 export const SPECIALI_DD = { 'Lanterna': 11, 'Arco': 12, 'Boomerang': 13, 'Mantello Magico': 14, 'Martello Grande': 21, 'Rampino': 22,
   'Stivali di Piume': 23, 'Ventaglio Magico': 24, 'Bastone del Controllo': 31, 'Lente della Verità': 32, 'Bastone del Fulmine': 33,

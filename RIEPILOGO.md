@@ -215,3 +215,11 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Borsa grande** si compra a 230 gemme; **contenitori** alzano i massimi dal server.
 - **Vendi** (`vendi`): merce del negozio a metà prezzo, oggetti generici e speciali a DD ×5 (`_valore_vendita`, uguale a `valoreVendita` in `data.js`). Armi della stirpe e oggetti degli scenari non si vendono: li valuta il master. Le vendite finiscono in `acquisti` con `tipo = 'vendita'` e nel Diario.
 - **Migrazione:** `supabase/migrations/20261221_bottega_2.sql`.
+
+## Bottega, terza parte (21/12/2026)
+
+- **Aiuti per i giochi** (extra dell'app, non nel manuale): solo dal mercante ambulante. Esca luccicante 5 (alla prossima pesca il galleggiante resta sotto 1,4 s invece di 0,7), Pala robusta 5 (primo colpo nelle sabbie o sul ghiaccio senza rischio), Dado dell'oste 5 (con l'oste ritiri il tuo primo dado, una volta: mossa 2), Amuleto di corteccia 10 (para il primo contrattacco della bestia), Mappa sgualcita 10 (rivela la riga del tesoro della settimana; serve un tesoro nascosto). Diventano **segni** dell'eroe, uno per tipo; `gioca_minigioco` e `_aggiorna_bestia` li consumano da soli. Quando il tesoro viene trovato le mappe spariscono.
+- **Collezionista** (`consegna_curiosita`): 5 curiosità diverse dell'album in cambio di un contenitore di cuori o di energie. Il master lo spegne dalla scheda Mappa (`campaigns.collezionista`). Nel Diario come `tipo = 'scambio'`.
+- **Saldi** (`saldi_bottega`): il master mette tutto a metà prezzo (per difetto) per oggi, con notifica (tipo `saldi`). La vendita non cambia.
+- **Articoli del master** (`aggiungi_articolo`, `togli_articolo`): nome, prezzo, pezzi (vuoto = senza limite) ed effetti come negli scenari; al massimo 6. Spariscono quando la bottega viene riaperta.
+- **Migrazione:** `supabase/migrations/20261222_bottega_3.sql` (ridefinisce anche `esito_minigioco`, `gioca_minigioco`, `_aggiorna_bestia`), poi ripubblicare la funzione `notifica`.

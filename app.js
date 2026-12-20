@@ -533,6 +533,8 @@ function boxMinigioco(eroe, prova = null) {
   const serie = p ? p.serie : serieViva(miei);
   // obiettivo di gruppo: ogni eroe della campagna con 5 partite finite da lunedì
   const lun = lunediRoma(), pronti = prova ? 0 : S.eroi.filter((x) => S.minigiochi.filter((m) => m.hero_id === x.id && m.stato === 'fine' && m.giorno >= lun).length >= 5).length;
+  // aiuti comprati dal mercante ambulante (segni): si consumano da soli sul server
+  const aiuto = (nome) => !prova && eroe.segni.includes(nome);
   const tasto = (mossa, testo, cls = '') => `<button class="${cls}" data-act="minigioco" data-gioco="${gioco}" data-mossa="${mossa}" ${prova ? 'data-prova="1"' : ''}>${testo}</button>`;
   // appena rivelato: le icone del premio schizzano fuori (oro per chiave e spuntino), il "niente" fa spallucce
   const premio = () => {
@@ -558,12 +560,12 @@ function boxMinigioco(eroe, prova = null) {
     const { x, y } = LAGO_GALLEGGIANTE;
     corpo = `<div class="lago ${finita ? 'fermo' : ''}" style="--gx:${x / 96 * 100}%;--gy:${y / 56 * 100}%">${lago()}<i class="ombra"></i><i class="cerchio"></i><i class="cerchio due"></i><i class="spruzzo"></i>${galleggiante()}</div>${finita
       ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
-      : `<button class="full" data-act="pesca-lancia">${ic('amo')} Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
+      : `${aiuto('Esca luccicante') || p?.dati?.esca ? `<p class="small">${ic('amo')} Esca luccicante: il galleggiante resta sotto il doppio del tempo.</p>` : ''}<button class="full" data-act="pesca-lancia">${ic('amo')} Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
   } else if (g.tipo === 'rischio') {
     const passi = p?.passi || 0, perso = finita && passi > 0 && !p.premio.gemme;
     corpo = `<div class="scena scena-${gioco}"><div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? ic('croce') : ic('gemma')) : ''}</div>`).join('')}</div></div>
       ${finita ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${perso ? `<span class="small">${g.perdita}</span>` : premio()}</div>`
-        : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
+        : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, !passi && aiuto('Pala robusta') ? `${g.verbo} (${ic('pala')} senza rischio)` : `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
   } else if (g.tipo === 'oste') {
     const d = p?.dati;
     // un giro = un dado tuo e uno dell'oste; l'ultimo giro atterra dopo il lancio
@@ -571,7 +573,8 @@ function boxMinigioco(eroe, prova = null) {
     corpo = !d?.tu ? `<div class="scena scena-oste"><span class="arredo">${ic('boccale')}${ic('dado')}${ic('boccale')}</span></div>${tasto(0, `${ic('dado')} Accetta la sfida`, 'full')}`
       : !finita ? `<div class="scena scena-oste"><div class="giri">${giri}</div></div>
         <p class="small">Primo giro: tu ${d.tu[0]}, l'oste ${d.oste[0]}. Ora decidi la posta dell'ultimo dado.</p>
-        <div class="row">${tasto(0, 'Prudente: vinci o pari 1', 'secondario grow')}${tasto(1, 'Raddoppia: vinci 3, perdi 2', 'grow')}</div>`
+        <div class="row">${tasto(0, 'Prudente: vinci o pari 1', 'secondario grow')}${tasto(1, 'Raddoppia: vinci 3, perdi 2', 'grow')}</div>
+        ${aiuto('Dado dell\'oste') && !d.ritirato ? tasto(2, `${ic('dado')} Ritira il tuo dado (Dado dell'oste)`, 'full secondario') : d.ritirato ? '<p class="small muted">Hai già ritirato il dado.</p>' : ''}`
       : `<div class="scena scena-oste"><div class="giri">${giri}</div></div>
         <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}${d.raddoppio ? ' · posta raddoppiata' : ''}</div><div class="mini-esito">${premio()}</div>`;
   } else {
@@ -672,7 +675,7 @@ function schedaEroe(h, modificabile) {
     ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
     <h3 style="margin-top:14px">${ic('scintilla')} Album delle curiosità <span class="small muted">${(h.curiosita || []).length}/16</span></h3>
     <div>${(h.curiosita || []).map((o, i) => `<span class="chip curiosita ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-curiosita" data-h="${h.id}" data-i="${i}"` : ''}>${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">Ancora vuoto: i minigiochi a volte nascondono qualcosa di raro.</span>'}</div>
-    <p class="small muted">Con 5 curiosità diverse puoi chiedere al master una ricompensa speciale.</p>
+    ${boxCollezionista(h, modificabile)}
     <h3 style="margin-top:14px">Segni e indizi</h3>
     <div>${h.segni.map((o, i) => `<span class="chip segno ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-segno" data-h="${h.id}" data-i="${i}"` : ''}>✎ ${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">nessuno</span>'}</div>
     ${isMaster() ? `<form class="row" data-form="aggiungi-segno" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Nuovo segno (debito, alleato, indizio…)" class="grow" maxlength="80"><button class="mini" type="submit">+</button></form>
@@ -682,6 +685,17 @@ function schedaEroe(h, modificabile) {
       <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="pasti" ${h.pasti ? '' : 'disabled'}>Mangia pasto</button>
       ${h.oggetti.map((o, i) => (o.startsWith('Bottiglia: ') ? `<button class="mini secondario" data-act="usa-bottiglia" data-h="${h.id}" data-i="${i}">${o.includes('Vespa') ? 'Libera' : 'Usa'} ${esc(o.slice(11).toLowerCase())}</button>` : '')).join('')}</div>` : ''}
   </div>`;
+}
+
+// il collezionista (se il master non l'ha spento): il giocatore sceglie 5 curiosità e un contenitore
+function boxCollezionista(h, modificabile) {
+  const n = (h.curiosita || []).length;
+  if (S.c.collezionista === false) return '<p class="small muted">Con 5 curiosità diverse puoi chiedere al master una ricompensa speciale.</p>';
+  if (n < 5 || isMaster() || !modificabile) return `<p class="small muted">Il collezionista dà un contenitore di cuori o di energie per 5 curiosità diverse${n < 5 ? ` (ne mancano ${5 - n})` : ''}.</p>`;
+  return `<div class="box collezionista" style="margin-top:8px"><p class="small"><b>Il collezionista</b> ti dà un contenitore di cuori o di energie in cambio di 5 curiosità diverse${n > 5 ? '. Scegli quali consegnare:' : ': le consegni tutte.'}</p>
+    ${n > 5 ? `<div class="stack small">${h.curiosita.map((o) => `<label class="row" style="margin:0"><input type="checkbox" style="width:auto" data-curiosita value="${esc(o)}"> ${esc(o)}</label>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:6px"><button class="mini grow" data-act="consegna-curiosita" data-premio="cuori">${ic('cuore_max')} Contenitore di cuori</button>
+    <button class="mini grow" data-act="consegna-curiosita" data-premio="energie">${ic('energia_max')} Contenitore di energie</button></div></div>`;
 }
 
 async function aggiornaEroe(id, patch) {
@@ -809,16 +823,28 @@ function boxTesoro(m) {
 // ---- Bottega: la apre il master (mercante ambulante in viaggio, bottega di città); listino in data.js LISTINO ----
 const dataBreve = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
 const bottegaAperta = () => !!S.bottega && giornoRoma() >= S.bottega.apre && giornoRoma() <= S.bottega.chiude;
+const saldiOggi = () => bottegaAperta() && S.bottega.saldi === giornoRoma();
 // le bombe stanno tutte in una sacca che occupa 1 slot
 const slotUsati = (h) => h.oggetti.length + (h.bombe > 0 ? 1 : 0);
 const nomeArticolo = (a) => D.LISTINO[a]?.nome || a;
 const capienza = (h) => (h.borsa_grande ? 8 : 4);
+// un articolo in vendita: dal listino oppure tra quelli del master (codice m_…), con il prezzo di oggi
+function voce(a) {
+  const x = D.LISTINO[a] || { ...(S.bottega?.personali || []).find((p) => p.cod === a), tipo: 'master', pix: 'scrigno' };
+  return x.nome ? { ...x, oggi: D.prezzoDelGiorno(x.prezzo, saldiOggi()) } : null;
+}
 // perché un articolo non si può comprare ('' = si può) e dove andrà
 function statoArticolo(eroe, a) {
-  const x = D.LISTINO[a], pieno = slotUsati(eroe) >= capienza(eroe), bottiglia = eroe.oggetti.includes('Bottiglia vuota');
-  if (eroe.gemme < x.prezzo) return { perche: `Mancano ${x.prezzo - eroe.gemme}` };
+  const x = voce(a), pieno = slotUsati(eroe) >= capienza(eroe), bottiglia = eroe.oggetti.includes('Bottiglia vuota');
+  if (x.tipo === 'master' && x.pezzi != null && x.pezzi < 1) return { perche: 'Esaurito' };
+  if (eroe.gemme < x.oggi) return { perche: `Mancano ${x.oggi - eroe.gemme}` };
   if (x.tipo === 'borsa' && eroe.borsa_grande) return { perche: 'Ce l\'hai già' };
   if ((x.tipo === 'oggetto' || x.tipo === 'bottiglia' || (a === 'bomba' && !eroe.bombe)) && pieno) return { perche: 'Borsa piena' };
+  if (x.tipo === 'master' && slotUsati(eroe) + (x.effetti.oggetti_add?.length || 0) > capienza(eroe)) return { perche: 'Borsa piena' };
+  if (x.tipo === 'aiuto') {
+    if (a === 'mappa' ? eroe.segni.some((g) => g.startsWith('Mappa sgualcita')) : eroe.segni.includes(x.nome)) return { perche: 'Ce l\'hai già' };
+    return { perche: '' };
+  }
   if (x.tipo === 'pozione') {
     if (bottiglia) return { perche: '', nota: 'Andrà nella tua bottiglia vuota.' };
     if (a === 'vespa') return { perche: 'Serve bottiglia', nota: 'Senza una bottiglia vuota la vespa vola via.' };
@@ -827,11 +853,13 @@ function statoArticolo(eroe, a) {
   return { perche: '' };
 }
 function rigaArticolo(eroe, a) {
-  const x = D.LISTINO[a], { perche, nota } = statoArticolo(eroe, a);
+  const x = voce(a), { perche, nota } = statoArticolo(eroe, a);
+  const prezzo = x.oggi < x.prezzo ? `<s>${x.prezzo}</s> ${x.oggi}` : x.prezzo;
+  const desc = x.tipo === 'master' ? `${chipsEffetti(x.effetti)}${x.pezzi != null ? ` <span class="small muted">ne restano ${x.pezzi}</span>` : ''}` : `<span class="small">${esc(x.desc)}</span>`;
   return `<div class="articolo">
     <span class="articolo-ic">${ic(x.pix)}</span>
-    <span class="grow"><b>${esc(x.nome)}</b><br><span class="small">${esc(x.desc)}</span>${nota ? `<br><span class="small muted">${nota}</span>` : ''}</span>
-    <button class="mini" data-act="compra" data-articolo="${a}" ${perche ? 'disabled' : ''} aria-label="Compra ${esc(x.nome)} per ${x.prezzo} gemme">${perche || `${ic('gemma')} ${x.prezzo}`}</button>
+    <span class="grow"><b>${esc(x.nome)}</b><br>${desc}${nota ? `<br><span class="small muted">${nota}</span>` : ''}</span>
+    <button class="mini" data-act="compra" data-articolo="${esc(a)}" ${perche ? 'disabled' : ''} aria-label="Compra ${esc(x.nome)} per ${x.oggi} gemme">${perche || `${ic('gemma')} ${prezzo}`}</button>
   </div>`;
 }
 // cose che il mercante compra: cibo e bombe a metà prezzo, oggetti della borsa secondo il manuale (data.js valoreVendita)
@@ -846,19 +874,27 @@ function daVendere(eroe) {
   }
   return l;
 }
+// una riga del registro della bottega: compra, vende o scambia con il collezionista
+const descrizioneAcquisto = (x) => `${x.tipo === 'vendita' ? 'vende ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))}`;
 function tabBottega(eroe) {
   const b = S.bottega;
   if (!bottegaAperta()) return `<div class="box vuoto-stato">${ic('bottega')}Il banco è vuoto: la bottega è chiusa.<br>Te lo dirà il master quando arriva il prossimo mercante.</div>`;
   const miei = S.acquisti.filter((x) => x.hero_id === eroe.id && x.created_at >= b.created_at);
-  const vetrina = b.articoli.filter((a) => D.LISTINO[a] && !D.BASE.includes(a));
+  const vetrina = b.articoli.filter((a) => D.LISTINO[a] && !D.BASE.includes(a) && !D.EXTRA.includes(a));
+  const extra = b.articoli.filter((a) => D.EXTRA.includes(a));
+  const personali = (b.personali || []).map((p) => p.cod);
   const vendibili = daVendere(eroe);
+  const sezione = (titolo, lista, nota = '') => (lista.length ? `${titolo ? `<h3>${titolo}</h3>` : ''}${nota ? `<p class="small muted">${nota}</p>` : ''}<div class="stack">${lista.map((a) => rigaArticolo(eroe, a)).join('')}</div>` : '');
   return `<div class="box pergamena bottega">
     <h2 style="margin-top:0">${ic('bottega')} ${D.BOTTEGHE[b.tipo].nome}</h2>
+    ${saldiOggi() ? `<p class="saldi">${ic('saldi')} <b>Saldi!</b> Solo oggi tutto a metà prezzo.</p>` : ''}
     <p class="small">Resta fino al <b>${dataBreve(b.chiude)}</b>. Hai <b>${ic('gemma')} ${eroe.gemme} gemme</b> e la borsa ${eroe.borsa_grande ? 'grande' : 'piccola'} (${slotUsati(eroe)}/${capienza(eroe)}).</p>
-    ${vetrina.length ? `<h3>Vetrina</h3><div class="stack">${vetrina.map((a) => rigaArticolo(eroe, a)).join('')}</div><h3>Sempre in vendita</h3>` : ''}
-    <div class="stack">${D.BASE.filter((a) => b.articoli.includes(a)).map((a) => rigaArticolo(eroe, a)).join('')}</div>
+    ${sezione('Dal master', personali)}
+    ${sezione('Vetrina', vetrina)}
+    ${sezione('Aiuti per i giochi', extra, 'Uno per tipo: finiscono tra i tuoi segni e si consumano da soli quando servono.')}
+    ${sezione(vetrina.length || extra.length || personali.length ? 'Sempre in vendita' : '', D.BASE.filter((a) => b.articoli.includes(a)))}
     <p class="small muted">Tocca il prezzo due volte per comprare. Quello che compri va subito nella scheda.</p>
-    ${miei.length ? `<p class="small">Questa volta: ${miei.map((x) => `${x.tipo === 'vendita' ? 'venduto ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))}`).join(', ')}.</p>` : ''}
+    ${miei.length ? `<p class="small">Questa volta: ${miei.map(descrizioneAcquisto).join(', ')}.</p>` : ''}
   </div>
   <div class="box pergamena bottega">
     <h2 style="margin-top:0">${ic('gemma')} Vendi</h2>
@@ -868,22 +904,38 @@ function tabBottega(eroe) {
       <button class="mini secondario" data-act="vendi" data-cosa="${esc(v.cosa)}" aria-label="Vendi ${esc(v.nome)} per ${v.valore} gemme">+${v.valore} ${ic('gemma')}</button></div>`).join('') || '<p class="small muted">Niente che il mercante voglia comprare.</p>'}</div>
   </div>`;
 }
+const nuovoArticolo = () => ({ nome: '', prezzo: '20', pezzi: '1', effetti: [{ tipo: 'oggetti_add', valore: '' }] });
 function boxBottegaMaster() {
   const b = S.bottega, aperta = bottegaAperta();
   const fatti = aperta ? S.acquisti.filter((x) => x.created_at >= b.created_at) : [];
-  const vetrina = aperta ? b.articoli.filter((a) => !D.BASE.includes(a)) : [];
+  const vetrina = aperta ? b.articoli.filter((a) => !D.BASE.includes(a) && !D.EXTRA.includes(a)) : [];
+  S.articolo ||= nuovoArticolo();
+  const A = S.articolo;
   return `<div class="box pergamena">
     <h2 style="margin-top:0">${ic('bottega')} Bottega</h2>
-    ${aperta ? `<p><b>${D.BOTTEGHE[b.tipo].nome}</b> · resta fino al <b>${dataBreve(b.chiude)}</b>.</p>
-      ${b.tipo === 'citta' ? `<p class="small">Vetrina: ${vetrina.map((a) => `${esc(nomeArticolo(a))} (${D.LISTINO[a]?.prezzo})`).join(', ') || 'solo merce base (i tiri hanno dato doppioni)'}.</p>` : ''}
-      <p class="small">${fatti.length ? fatti.map((x) => `${esc(eroeDi(x.hero_id)?.name || '?')}: ${x.tipo === 'vendita' ? 'vende ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} (${x.tipo === 'vendita' ? '+' : ''}${x.prezzo} gemme)`).join('<br>') : 'Nessun acquisto finora.'}</p>
-      <button class="secondario full" data-act="chiudi-bottega">Chiudi la bottega ora</button>`
-    : `<p class="small muted">In viaggio fai arrivare il mercante ambulante: spuntini (5 gemme), pasti (10) e bombe (5). In un villaggio o in una città apri la bottega di città: in più tira 1D+1 articoli sulla tabella del manuale (pozioni, bottiglie, contenitori, oggetti generici). I giocatori ricevono una notifica.</p>`}
+    ${aperta ? `<p><b>${D.BOTTEGHE[b.tipo].nome}</b> · resta fino al <b>${dataBreve(b.chiude)}</b>.${saldiOggi() ? ` ${ic('saldi')} <b>Saldi oggi.</b>` : ''}</p>
+      ${b.tipo === 'citta' ? `<p class="small">Vetrina: ${vetrina.map((a) => `${esc(nomeArticolo(a))} (${D.LISTINO[a]?.prezzo})`).join(', ') || 'solo merce base (i tiri hanno dato doppioni)'}.</p>` : '<p class="small">Il mercante porta anche gli aiuti per i giochi: esca, pala, dado dell\'oste, amuleto e mappa del tesoro.</p>'}
+      <p class="small">${fatti.length ? fatti.map((x) => `${esc(eroeDi(x.hero_id)?.name || '?')}: ${descrizioneAcquisto(x)} (${x.tipo === 'vendita' ? '+' : ''}${x.prezzo} gemme)`).join('<br>') : 'Nessun acquisto finora.'}</p>
+      <h3>I tuoi articoli</h3>
+      ${(b.personali || []).map((p) => `<div class="articolo"><span class="grow"><b>${esc(p.nome)}</b> · ${ic('gemma')} ${p.prezzo}${p.pezzi != null ? ` · ne restano ${p.pezzi}` : ''}<br>${chipsEffetti(p.effetti)}</span>
+        <button class="mini secondario" data-act="togli-articolo" data-cod="${esc(p.cod)}" aria-label="Togli ${esc(p.nome)}">✕</button></div>`).join('') || '<p class="small muted">Puoi vendere qualcosa di tuo, per esempio un oggetto trovato in sessione.</p>'}
+      <div class="stack" style="margin-top:6px">
+        <input data-bind="articolo.nome" value="${esc(A.nome)}" maxlength="40" placeholder="Nome (es. Spada arrugginita)" aria-label="Nome dell'articolo">
+        <div class="row"><input data-bind="articolo.prezzo" value="${esc(A.prezzo)}" type="number" min="0" max="999" inputmode="numeric" aria-label="Prezzo in gemme" style="width:5em"> <span class="small">gemme</span>
+          <input data-bind="articolo.pezzi" value="${esc(A.pezzi)}" type="number" min="1" max="20" inputmode="numeric" aria-label="Pezzi" style="width:4em"> <span class="small">pezzi (vuoto = senza limite)</span></div>
+        <p class="small muted" style="margin:0">Cosa riceve chi lo compra (gli stessi effetti degli scenari; "Ottiene oggetto" lo mette in borsa):</p>
+        ${editorEffetti('articolo.effetti', A.effetti)}
+        <button class="secondario" data-act="aggiungi-articolo">Metti in vendita</button>
+      </div>
+      <div class="row" style="margin-top:10px">${saldiOggi() ? '' : '<button class="secondario grow" data-act="saldi">Saldi: oggi tutto a metà prezzo</button>'}
+        <button class="secondario grow" data-act="chiudi-bottega">Chiudi la bottega ora</button></div>`
+    : `<p class="small muted">In viaggio fai arrivare il mercante ambulante: spuntini (5 gemme), pasti (10), bombe (5) e gli aiuti per i giochi. In un villaggio o in una città apri la bottega di città: in più tira 1D+1 articoli sulla tabella del manuale (pozioni, bottiglie, contenitori, oggetti generici). I giocatori ricevono una notifica.</p>`}
     <form data-form="bottega" class="stack" style="margin-top:10px">
       <div class="row"><select name="tipo" class="grow" aria-label="Tipo di bottega">${Object.entries(D.BOTTEGHE).map(([k, t]) => `<option value="${k}" ${k === (['V', 'C'].includes(D.terrenoDi(S.c.posizione)) ? 'citta' : 'ambulante') ? 'selected' : ''}>${t.nome}</option>`).join('')}</select>
       <input name="giorni" type="number" min="1" max="7" value="3" aria-label="Giorni di apertura" style="width:4em"> <span class="small">giorni</span></div>
       <button type="submit">${aperta ? 'Riapri da oggi (nuovi tiri)' : 'Apri la bottega'}</button>
     </form>
+    <label class="row small" style="margin-top:12px"><input type="checkbox" style="width:auto" data-act-change="collezionista" ${S.c.collezionista !== false ? 'checked' : ''}> Collezionista di curiosità: 5 curiosità diverse valgono un contenitore di cuori o di energie</label>
   </div>`;
 }
 
@@ -1083,7 +1135,7 @@ function tabDiario() {
     ${giocate.length ? `<h2>Minigiochi${dal ? ' dall\'ultima sessione' : ''} (${giocate.length})</h2><div class="box">${giocate.map((g) =>
       `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}
     ${spese.length ? `<h2>Bottega${dal ? ' dall\'ultima sessione' : ''} (${spese.length})</h2><div class="box">${spese.map((x) =>
-      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${x.tipo === 'vendita' ? 'vende ' : ''}${x.quanti > 1 ? x.quanti + ' × ' : ''}${esc(nomeArticolo(x.articolo))} · ${quando(x.created_at)}</span>${x.tipo === 'vendita' ? `<span class="chip pos">${ic('gemma')} +${x.prezzo}</span>` : `<span class="chip neg">${ic('gemma')} −${x.prezzo}</span>`}</div>`).join('')}</div>` : ''}`;
+      `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${descrizioneAcquisto(x)} · ${quando(x.created_at)}</span>${x.tipo === 'vendita' ? `<span class="chip pos">${ic('gemma')} +${x.prezzo}</span>` : x.tipo === 'scambio' ? `<span class="chip pos">${ic('scintilla')} 5 curiosità</span>` : `<span class="chip neg">${ic('gemma')} −${x.prezzo}</span>`}</div>`).join('')}</div>` : ''}`;
 }
 
 // ---- Opzioni ----
@@ -1158,7 +1210,7 @@ function chiudiDialog() { document.getElementById('dialog')?.remove(); }
 // ---------- binding per gli editor ----------
 function leggiPath(path) {
   const [radice, ...parti] = path.split('.');
-  let o = radice === 'editor' ? S.editor : S.risolvi;
+  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : S.risolvi;
   for (const p of parti.slice(0, -1)) o = o[p];
   return [o, parti[parti.length - 1]];
 }
@@ -1183,6 +1235,11 @@ document.addEventListener('change', async (ev) => {
   if (a === 'dest') { const s = new Set(S.editor.eroi); el.checked ? s.add(el.value) : s.delete(el.value); S.editor.eroi = [...s]; }
   if (a === 'libera') S.editor.risposta_libera = el.checked;
   if (a === 'borsa') aggiornaEroe(el.dataset.h, { borsa_grande: el.checked });
+  if (a === 'collezionista') {
+    const { error } = await sb.from('campaigns').update({ collezionista: el.checked }).eq('id', S.c.id);
+    if (error) { el.checked = !el.checked; return errore(error); }
+    S.c.collezionista = el.checked; toast(el.checked ? 'Il collezionista è in città' : 'Collezionista spento: le curiosità le gestisci tu');
+  }
 });
 document.addEventListener('focusout', () => {
   setTimeout(() => {
@@ -1335,6 +1392,7 @@ const azioni = {
     render();
     if (oste) { S.atterra = null; atterra(strato, document.querySelector(`.minigioco[data-gioco="oste"] .dadi.attesa`)?.closest('.minigioco')); }
     if (data.perso) toast(MINIGIOCHI[gioco].perdita, true);
+    if (data.pala) toast('La pala robusta regge: primo colpo senza rischio!');
     if (data.bonus) toast(`🔥 ${data.serie} giorni di fila: +3 gemme bonus!`);
     if (data.gruppo) toast('Obiettivo del gruppo raggiunto: +1 chiave a testa!');
     if (!prova && data.premio?.tesoro) sb.functions.invoke('notifica', { body: { action: 'tesoro', campaign_id: S.c.id } }).catch((e) => console.warn('notifica non inviata', e));
@@ -1345,19 +1403,19 @@ const azioni = {
   'pesca-lancia': async (el) => {
     const box = el.closest('.minigioco'), lago = box.querySelector('.lago'), tira = box.querySelector('.pesca-tira');
     el.disabled = true;
-    let attesa = 1500 + Math.random() * 3000;
+    let attesa = 1500 + Math.random() * 3000, durata = 700;
     if (!tira.dataset.prova) {
       const { data, error } = await sb.rpc('gioca_minigioco', { p_hero: mioEroe().id, p_gioco: 'pesca', p_casella: 2 });
       if (error) { el.disabled = false; return errore(error); }
-      attesa = data.attesa; S.pescaAttiva = true;
+      attesa = data.attesa; durata = data.durata || 700; S.pescaAttiva = true;
     }
     el.hidden = true; tira.hidden = false;
     lago.classList.add('lanciato');
     const ora = performance.now();
-    S.pesca = { da: ora + attesa, a: ora + attesa + 700 };
+    S.pesca = { da: ora + attesa, a: ora + attesa + durata };
     clearTimeout(S.pescaT1); clearTimeout(S.pescaT2);
     S.pescaT1 = setTimeout(() => lago.classList.add('abbocca'), attesa);
-    S.pescaT2 = setTimeout(() => lago.classList.remove('abbocca'), attesa + 700);
+    S.pescaT2 = setTimeout(() => lago.classList.remove('abbocca'), attesa + durata);
   },
   posizione: async (el) => {
     const pos = el.dataset.pos || null;
@@ -1395,13 +1453,49 @@ const azioni = {
     await caricaDatiCampagna(); render(); toast(`Il gruppo va in ${data}`);
   },
   compra: async (el) => {
-    const h = mioEroe(), a = el.dataset.articolo, x = D.LISTINO[a];
-    if (!confermato(el, `Tocca di nuovo per comprare ${x.nome.toLowerCase()} a ${x.prezzo} gemme`)) return;
+    const h = mioEroe(), a = el.dataset.articolo, x = voce(a);
+    if (!confermato(el, `Tocca di nuovo per comprare ${x.nome.toLowerCase()} a ${x.oggi} gemme`)) return;
     el.disabled = true;
     const { data, error } = await sb.rpc('compra', { p_hero: h.id, p_articolo: a, p_quanti: 1 });
     if (error) errore(error);
-    else toast(data.dove === 'bottiglia' ? `${x.nome} nella bottiglia! −${x.prezzo} gemme` : data.dove === 'subito' ? `${x.nome} usata subito! −${x.prezzo} gemme` : `Comprato: ${x.nome}! −${x.prezzo} gemme`);
+    else toast(data.dove === 'bottiglia' ? `${x.nome} nella bottiglia! −${data.speso} gemme` : data.dove === 'subito' ? `${x.nome} usata subito! −${data.speso} gemme`
+      : data.dove === 'segni' ? `${x.nome}: la trovi tra i tuoi segni. −${data.speso} gemme` : `Comprato: ${x.nome}! −${data.speso} gemme`);
     await caricaDatiCampagna(); render();
+  },
+  saldi: async (el) => {
+    if (!confermato(el, 'Tocca di nuovo: oggi tutto a metà prezzo, con notifica ai giocatori')) return;
+    const { error } = await sb.rpc('saldi_bottega', { p_campaign: S.c.id });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render(); toast('Saldi lanciati per oggi!');
+    avvisaGruppo('saldi');
+  },
+  'aggiungi-articolo': async (el) => {
+    const A = S.articolo, effetti = oggettoEffetti(A.effetti);
+    if (!A.nome.trim()) return toast('Dai un nome all\'articolo', true);
+    if (!Object.keys(effetti).length) return toast('Scegli cosa riceve chi lo compra', true);
+    el.disabled = true;
+    const { error } = await sb.rpc('aggiungi_articolo', { p_campaign: S.c.id, p_nome: A.nome.trim(), p_prezzo: parseInt(A.prezzo, 10) || 0, p_effetti: effetti, p_pezzi: parseInt(A.pezzi, 10) || null });
+    if (error) { el.disabled = false; return errore(error); }
+    S.articolo = nuovoArticolo();
+    await caricaDatiCampagna(); render(); toast(`${A.nome.trim()} è in vendita`);
+  },
+  'togli-articolo': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per togliere l\'articolo')) return;
+    const { error } = await sb.rpc('togli_articolo', { p_campaign: S.c.id, p_cod: el.dataset.cod });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render();
+  },
+  // il collezionista: 5 curiosità scelte nell'album per un contenitore
+  'consegna-curiosita': async (el) => {
+    const h = mioEroe(), scelte = [...document.querySelectorAll('input[data-curiosita]:checked')].map((i) => i.value);
+    const lista = h.curiosita.length === 5 ? h.curiosita : scelte;
+    if (lista.length !== 5) return toast(`Scegli 5 curiosità (ne hai segnate ${lista.length})`, true);
+    const cosa = el.dataset.premio === 'cuori' ? 'un contenitore di cuori' : 'un contenitore di energie';
+    if (!confermato(el, `Tocca di nuovo: consegni ${lista.join(', ')} per ${cosa}`)) return;
+    el.disabled = true;
+    const { error } = await sb.rpc('consegna_curiosita', { p_hero: h.id, p_curiosita: lista, p_premio: el.dataset.premio });
+    if (error) { el.disabled = false; return errore(error); }
+    await caricaDatiCampagna(); render(); toast(`Il collezionista ti dà ${cosa}!`);
   },
   vendi: async (el) => {
     const h = mioEroe(), cosa = el.dataset.cosa;
