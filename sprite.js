@@ -190,3 +190,25 @@ export const ritrattoBestia = (nome = '', id = '') => {
   const tipo = BESTIE.find((b) => n.includes(b)) ?? BESTIE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % BESTIE.length];
   return `<img class="ritratto" src="/sprite/bestie/${tipo}.png" alt="">`;
 };
+
+// ---------- Sprite dei mostri dei dungeon: sprite/mostri/<nome>.png (pixel art 32×32 o 48×48) ----------
+// Il nome del mostro o del boss sceglie il disegno con la prima parola chiave che contiene ("Goblin gigante" → goblin).
+// Ordine: le parole più specifiche prima ("ragno regina" prima di "ragno").
+export const SPRITE_MOSTRI = [
+  // boss prima dei mostri: "Drago del Teschio" è un drago
+  [['ragno regina', 'regina'], 'ragno_regina'], [['cavaliere'], 'cavaliere'], [['strega'], 'strega'], [['serpente'], 'serpente'], [['gufo'], 'gufo'],
+  [['granchio'], 'granchio'], [['scorpione'], 'scorpione'], [['spettro', 'fantasma'], 'spettro'], [['verme'], 'verme'], [['falena'], 'falena'],
+  [['rospo'], 'rospo'], [['arpia'], 'arpia'], [['golem'], 'golem'], [['drago'], 'drago'], [['lupo'], 'lupo'],
+  [['ratto'], 'ratto'], [['teschio'], 'teschio'], [['pipistrell'], 'pipistrello'], [['medusa'], 'medusa'], [['slime'], 'slime'],
+  [['saltator'], 'saltatore'], [['polpo', 'polpi'], 'polpo'], [['masticatric', 'pianta'], 'masticatrice'], [['goblin'], 'goblin'],
+  [['scheletr'], 'scheletro'], [['warlock', 'stregone'], 'warlock'], [['ragno', 'ragni'], 'ragno'], [['lucerto'], 'lucertoloide'],
+  [['sentinell', 'armatura'], 'sentinella'],
+];
+const slugMostro = (nome = '') => {
+  const n = nome.toLowerCase();
+  return SPRITE_MOSTRI.find(([chiavi]) => chiavi.some((c) => n.includes(c)))?.[1] ?? null;
+};
+export const spriteMostro = (nome, altezza = 40) => {
+  const s = slugMostro(nome);
+  return s ? `<img class="sprite-mostro" src="/sprite/mostri/${s}.png" alt="" style="height:${altezza}px">` : '';
+};
