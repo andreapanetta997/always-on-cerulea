@@ -6,9 +6,8 @@ import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleg
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
-// Debug: l'account Test vede tutti i minigiochi in versione di prova (locale, senza premi veri né limite giornaliero)
-const DEBUG = true;
-const debug = () => DEBUG && S.user?.email === 'test@always-on-cerulea.app';
+// strumenti di prova per i giocatori: li accende e spegne il master dalle Opzioni (campaigns.debug)
+const debug = () => S.c?.debug === true;
 
 const SUPABASE_URL = 'https://haztqbqjxcajbwgvdhvg.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhenRxYnFqeGNhamJ3Z3ZkaHZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NDQ2ODIsImV4cCI6MjExMzAyMDY4Mn0.tj1U9ZC6YKpdSNH3VTQDMbcjxweUARS5M50KCzwDzZY';
@@ -1391,6 +1390,9 @@ function tabOpzioni() {
   <div class="box"><h2 style="margin-top:0">Profilo</h2>
     <form class="row" data-form="profilo"><input name="nome" value="${esc(S.profile?.display_name)}" class="grow" maxlength="40"><button class="mini" type="submit">Salva</button></form>
     <p></p><button class="link" data-act="esci">Esci dall'account</button></div>
+  ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Debug</h2>
+    <label class="row small"><input type="checkbox" style="width:auto" data-act-change="debug" ${S.c.debug ? 'checked' : ''}> Modalità debug ${S.c.debug ? '<b>accesa</b>' : 'spenta'}</label>
+    <p class="small muted">Con il debug acceso i giocatori vedono in Avventure gli strumenti di prova: tutti i minigiochi senza premi né limite, l'apertura dei dungeon pronti, le mosse di nuovo, strade e bestie di prova. Agiscono sui dati veri della campagna, senza notifiche.</p></div>` : ''}
   ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Elimina campagna</h2>
     <p class="small">Cancella per sempre la campagna con tutti gli eroi, le avventure e il diario. Non si può annullare.</p>
     <button class="full pericolo" data-act="elimina-campagna">Elimina "${esc(S.c.name)}"</button></div>` : ''}`;
@@ -1470,6 +1472,11 @@ document.addEventListener('change', async (ev) => {
   if (a === 'dest') { const s = new Set(S.editor.eroi); el.checked ? s.add(el.value) : s.delete(el.value); S.editor.eroi = [...s]; }
   if (a === 'libera') S.editor.risposta_libera = el.checked;
   if (a === 'borsa') aggiornaEroe(el.dataset.h, { borsa_grande: el.checked });
+  if (a === 'debug') {
+    const { error } = await sb.from('campaigns').update({ debug: el.checked }).eq('id', S.c.id);
+    if (error) { el.checked = !el.checked; return errore(error); }
+    S.c.debug = el.checked; render(); toast(el.checked ? 'Debug acceso: i giocatori vedono gli strumenti di prova' : 'Debug spento');
+  }
   if (a === 'collezionista') {
     const { error } = await sb.from('campaigns').update({ collezionista: el.checked }).eq('id', S.c.id);
     if (error) { el.checked = !el.checked; return errore(error); }
