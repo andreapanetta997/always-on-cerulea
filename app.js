@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
 import * as G from './dungeon.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto } from './sprite.js';
+import * as E from './editor.js';
+import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -26,6 +27,7 @@ const S = {
   dadi: { mod: 0, ultimo: null },
   canale: null,
   dungeon: null, eroiDungeon: [], mosseDungeon: [], segretiDungeon: null, dungeonBozza: null, ultimaMossa: null,
+  ded: null, libreriaDungeon: [], // editor dei dungeon del master e la sua libreria
   daRidisegnare: false,
 };
 
@@ -206,6 +208,10 @@ async function caricaDatiCampagna() {
     const { data: seg } = await sb.from('dungeoni_segreti').select('*').eq('dungeon_id', dungeon.id).maybeSingle();
     S.segretiDungeon = seg;
   } else S.segretiDungeon = null;
+  if (isMaster()) {
+    const { data: lib } = await sb.from('dungeoni_master').select('id, nome, def, updated_at').order('updated_at', { ascending: false });
+    S.libreriaDungeon = lib || [];
+  }
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -223,7 +229,7 @@ function aggiornaLive() {
     await caricaDatiCampagna();
     // non ridisegnare mentre il master sta scrivendo un evento o qualcuno sta scrivendo
     const scrivendo = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-    if (S.editor || scrivendo || S.pescaAttiva) { S.daRidisegnare = true; return; }
+    if (S.editor || scrivendo || S.pescaAttiva || S.tab === 'editor') { S.daRidisegnare = true; return; }
     render();
   }, 400);
 }
@@ -371,6 +377,7 @@ function vistaCampagna() {
       ...(bottegaAperta() || S.tab === 'bottega' ? [['bottega', 'Bottega', 0, 'bottega']] : []), ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
   let corpo = '';
   if (S.tab === 'mappa') corpo = tabMappa();
+  else if (S.tab === 'editor' && m) corpo = E.vistaEditor(editorDungeon());
   else if (S.tab === 'dungeon' && (m || mio)) corpo = tabDungeon(mio);
   else if (m) {
     corpo = S.tab === 'eroi' ? tabEroiMaster() : S.tab === 'diario' ? tabDiario() : S.tab === 'opzioni' ? tabOpzioni() : tabEventiMaster();
@@ -899,7 +906,7 @@ function boxSfida(s, v) {
   const f = s.sfida;
   if (!f) return '';
   if (f.tipo === 'mostri') {
-    return `<div class="dsfida"><p><b>${esc(f.testo)}</b></p>${f.mostri.map((m) => `<div class="stat ${m.cuori ? '' : 'sconfitto'}"><span class="nome">${esc(m.nome)}</span><span class="cuoricini">${m.cuori ? cuoricini(m.cuori, m.max) : 'sconfitto'}</span></div>`).join('')}
+    return `<div class="dsfida"><p><b>${esc(f.testo)}</b></p>${f.mostri.map((m) => `<div class="stat ${m.cuori ? '' : 'sconfitto'}"><span class="nome">${spriteMostro(m.nome, 40)} ${esc(m.nome)}</span><span class="cuoricini">${m.cuori ? cuoricini(m.cuori, m.max) : 'sconfitto'}</span></div>`).join('')}
       ${s.libera ? '<p class="small">La stanza è libera.</p>' : '<p class="small muted">Ogni attacco: 1–2 perdi 1 cuore; 3 colpisci ma perdi 1 cuore; 4 colpisci. Con i mostri vivi puoi solo tornare da dove sei venuto.</p>'}</div>`;
   }
   if (f.tipo === 'enigma') {
@@ -911,7 +918,8 @@ function boxSfida(s, v) {
   const b = v.boss;
   if (!b) return '';
   return `<div class="dsfida boss"><h3 style="margin:0">${esc(b.nome)}</h3>
-    ${haRitratto(b.nome) ? `<div class="ritratto-box ${b.cuori <= 0 ? 'abbattuta' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome)}</div>` : ''}
+    ${spriteMostro(b.nome) ? `<div class="ritratto-box pixel ${b.cuori <= 0 ? 'abbattuta' : ''}" role="img" aria-label="${esc(b.nome)}">${spriteMostro(b.nome, 144)}</div>`
+      : haRitratto(b.nome) ? `<div class="ritratto-box ${b.cuori <= 0 ? 'abbattuta' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome)}</div>` : ''}
     <p class="small">${esc(b.testo || '')}</p>
     <div class="vita" role="meter" aria-label="Cuori del boss" aria-valuemin="0" aria-valuemax="${b.max}" aria-valuenow="${b.cuori}"><i style="width:${Math.round(100 * b.cuori / b.max)}%"></i></div>
     <p class="small">${b.cuori}/${b.max} cuori${b.stordito ? ' · stordito: il prossimo colpo vale doppio' : ''}${b.in_alto ? ' · è in alto: solo Intuito lo raggiunge' : ''}</p>
@@ -1003,10 +1011,39 @@ function boxDungeonMaster() {
       ${G.PRONTI.map((p, i) => `<label class="opzione"><span><input type="radio" name="cod" value="${p.cod}" ${!b && i === 0 ? 'checked' : ''}> <b>${esc(p.nome)}</b> · ${p.stanze} stanze · boss ${esc(p.boss)}</span><span class="small">${esc(p.intro)}</span></label>`).join('')}
       <label class="opzione"><span><input type="radio" name="cod" value="casuale" ${b ? 'checked' : ''}> <b>${b ? esc(b.nome) : 'Generato a caso'}</b>${b ? ` · ${Object.keys(b.stanze).length} stanze · boss ${esc(b.boss.nome)}` : ''}</span>
         <span class="small">${b ? esc(b.intro) : 'Nome, stanze e sfide tirati con le tabelle del manuale (pag. 19–20).'}</span></label>
-      <button type="button" class="secondario" data-act="genera-dungeon">${b ? 'Rigenera' : 'Genera un dungeon a caso'}</button>
+      <div class="row"><button type="button" class="secondario" data-act="genera-dungeon">${b ? 'Rigenera' : 'Genera un dungeon a caso'}</button>
+        ${b ? '<button type="button" class="secondario" data-act="ed-da-bozza">Modificalo</button>' : ''}</div>
       <div class="row"><label for="dg-giorni" class="small">Aperto per</label><select id="dg-giorni" name="giorni"><option value="7">7 giorni</option><option value="14">14 giorni</option></select></div>
       <button type="submit">Apri il dungeon</button>
-    </form></div>`;
+    </form>
+    <h3>I tuoi dungeon</h3>
+    <p class="small muted">Scrivili con l'editor: stanze, porte, mostri, enigmi, forzieri e boss. Restano nella tua libreria e li puoi aprire in qualsiasi campagna.</p>
+    <div class="stack">
+      ${S.libreriaDungeon.map((x) => `<div class="opzione"><span><b>${esc(x.nome)}</b> · ${Object.keys(x.def.stanze).length} stanze${x.def.boss ? ` · boss ${esc(x.def.boss.nome)}` : ''}</span>
+        <button class="mini" data-act="ed-modifica" data-id="${x.id}">Modifica o apri</button></div>`).join('')}
+      <button class="secondario" data-act="ed-nuovo">${ic('pergamena')} Nuovo dungeon da zero</button>
+      <div class="row">${G.PRONTI.map((p) => `<button class="mini secondario" data-act="ed-copia" data-cod="${p.cod}">Copia ${esc(p.nome)}</button>`).join('')}</div>
+    </div></div>`;
+}
+
+// ---- Editor dei dungeon (editor.js): la bozza resta nel telefono finché non la salvi nella libreria ----
+const chiaveEditor = () => 'editor-dungeon-' + S.user.id;
+function editorDungeon() {
+  if (!S.ded) {
+    try { S.ded = JSON.parse(localStorage.getItem(chiaveEditor()) || 'null'); } catch { S.ded = null; }
+    S.ded ||= { id: null, def: G.nuovoDungeon(), sel: null, modificato: false };
+  }
+  return S.ded;
+}
+const salvaEditorLocale = () => S.ded && localStorage.setItem(chiaveEditor(), JSON.stringify(S.ded));
+function apriEditor(def, id = null) {
+  S.ded = { id, def: structuredClone(def), sel: null, modificato: false };
+  salvaEditorLocale();
+  vai(`#/c/${S.c.id}/editor`);
+}
+function esciEditor(dove = 'mappa') {
+  S.ded = null; localStorage.removeItem(chiaveEditor());
+  vai(`#/c/${S.c.id}/${dove}`);
 }
 
 // ---- Bottega: la apre il master (mercante ambulante in viaggio, bottega di città); listino in data.js LISTINO ----
@@ -1415,6 +1452,12 @@ document.addEventListener('input', (ev) => {
 });
 document.addEventListener('change', async (ev) => {
   const el = ev.target;
+  if (S.ded && S.tab === 'editor' && el.closest('[data-ed],[data-act-ed]')) {
+    const ridisegna = E.cambia(S.ded, el.closest('[data-ed],[data-act-ed]'));
+    salvaEditorLocale();
+    if (ridisegna) render();
+    return;
+  }
   if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; bozza.salva(); render(); return; }
   const a = el.dataset.actChange;
   if (a === 'anteprima-eroe') anteprimaEroe();
@@ -1645,6 +1688,51 @@ const azioni = {
     else if (data.svenuto) toast('Sei svenuto: domani ti risvegli all\'ingresso', true);
   },
   'genera-dungeon': () => { S.dungeonBozza = G.generaDungeon(); render(); },
+  // editor dei dungeon
+  'ed-nuovo': (el) => { if (S.ded?.modificato && !confermato(el, 'Hai una bozza non salvata: tocca di nuovo per ricominciare')) return; apriEditor(G.nuovoDungeon()); },
+  'ed-da-bozza': () => apriEditor(S.dungeonBozza),
+  'ed-modifica': (el) => { const x = S.libreriaDungeon.find((d) => d.id === el.dataset.id); if (x) apriEditor(x.def, x.id); },
+  'ed-copia': async (el) => {
+    const { data, error } = await sb.rpc('copia_dungeon_pronto', { p_cod: el.dataset.cod });
+    if (error) throw error;
+    apriEditor({ ...data, nome: `${data.nome} (copia)` });
+  },
+  'ed-esci': (el) => { if (S.ded?.modificato && !confermato(el, 'Modifiche non salvate: tocca di nuovo per uscire senza salvare')) return; esciEditor(); },
+  'ed-salva': async () => {
+    const def = G.pulisciDungeon(S.ded.def);
+    const riga = { nome: def.nome || 'Senza nome', def, updated_at: new Date().toISOString() };
+    const q = S.ded.id ? sb.from('dungeoni_master').update(riga).eq('id', S.ded.id) : sb.from('dungeoni_master').insert(riga);
+    const { data, error } = await q.select('id, nome, def, updated_at').single();
+    if (error) throw error;
+    S.ded.id = data.id; S.ded.modificato = false; salvaEditorLocale();
+    S.libreriaDungeon = [data, ...S.libreriaDungeon.filter((x) => x.id !== data.id)];
+    render(); toast(`${data.nome}: salvato nella libreria`);
+  },
+  'ed-apri': async (el) => {
+    const def = G.pulisciDungeon(S.ded.def), { errori } = G.controllaDungeon(def);
+    if (errori.length) return toast(errori[0], true);
+    if (dungeonAperto() && !confermato(el, `${S.dungeon.nome} è ancora aperto: tocca di nuovo per chiuderlo e aprire questo`)) return;
+    const giorni = +document.getElementById('ed-giorni').value;
+    const { error } = await sb.rpc('apri_dungeon', { p_campaign: S.c.id, p_cod: null, p_def: def, p_giorni: giorni });
+    if (error) throw error;
+    await caricaDatiCampagna();
+    toast(`${S.dungeon.nome}: aperto fino al ${dataBreve(S.dungeon.chiude)}`);
+    avvisaGruppo('dungeon');
+    esciEditor('dungeon'); // la versione aperta vive nella campagna; la libreria resta com'era
+  },
+  'ed-elimina': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per eliminare il dungeon dalla libreria')) return;
+    const { error } = await sb.from('dungeoni_master').delete().eq('id', S.ded.id);
+    if (error) throw error;
+    S.libreriaDungeon = S.libreriaDungeon.filter((x) => x.id !== S.ded.id);
+    toast('Eliminato dalla libreria'); esciEditor();
+  },
+  ...Object.fromEntries(['ed-cella', 'ed-porta', 'ed-chiudi', 'ed-ingresso', 'ed-mostro-piu', 'ed-mostro-via', 'ed-porta-via', 'ed-stanza-via'].map((a) => [a, (el) => {
+    if (a === 'ed-stanza-via' && !confermato(el, 'Tocca di nuovo per eliminare la stanza')) return;
+    const msg = E.tocca(S.ded, a, el);
+    if (msg) toast(msg, true);
+    salvaEditorLocale(); render();
+  }])),
   'chiudi-dungeon': async (el) => {
     if (!confermato(el, 'Tocca di nuovo per chiudere il dungeon')) return;
     const { error } = await sb.rpc('chiudi_dungeon', { p_campaign: S.c.id });

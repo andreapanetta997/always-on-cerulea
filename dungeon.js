@@ -27,16 +27,16 @@ const ARCHITETTURE = [
 ];
 
 // mostri (pag. 21-23): nome, plurale, cuori
-const MOSTRI = [
+export const MOSTRI = [
   ['Ratto', 'dei ratti', 1], ['Teschio', 'dei teschi', 1], ['Pipistrello', 'dei pipistrelli', 1], ['Medusa', 'delle meduse', 1],
   ['Slime', 'degli slime', 1], ['Saltatore', 'dei saltatori', 1], ['Polpo', 'dei polpi', 1], ['Masticatrice', 'delle masticatrici', 2],
   ['Goblin', 'dei goblin', 2], ['Scheletro', 'degli scheletri', 2], ['Warlock', 'dei warlock', 2], ['Ragno', 'dei ragni', 3],
   ['Lucertoloide', 'dei lucertoloidi', 3], ['Sentinella', 'delle sentinelle', 3],
 ];
-const CREATURE_BOSS = ['Golem', 'Drago', 'Cavaliere', 'Strega', 'Serpente', 'Ragno Regina', 'Gufo', 'Granchio', 'Scorpione', 'Spettro', 'Lupo', 'Verme'];
-const VOLANTI = ['Drago', 'Gufo', 'Spettro', 'Strega'];
+export const CREATURE_BOSS = ['Golem', 'Drago', 'Cavaliere', 'Strega', 'Serpente', 'Ragno Regina', 'Gufo', 'Granchio', 'Scorpione', 'Spettro', 'Lupo', 'Verme'];
+export const VOLANTI = ['Drago', 'Gufo', 'Spettro', 'Strega'];
 // oggetti speciali (pag. 30) che hanno senso contro un boss
-const OGGETTI = ['Lanterna', 'Boomerang', 'Arco', 'Martello Grande', 'Rampino', 'Scudo a Specchio', 'Bastone del Fuoco', 'Bastone del Ghiaccio', 'Flauto Magico'];
+export const OGGETTI = ['Lanterna', 'Boomerang', 'Arco', 'Martello Grande', 'Rampino', 'Scudo a Specchio', 'Bastone del Fuoco', 'Bastone del Ghiaccio', 'Flauto Magico'];
 
 const PUNTI = [
   'Muri di pietra coperti di muschio.', 'Gocce d\'acqua cadono dal soffitto.', 'Ragnatele in ogni angolo.', 'Un odore di chiuso e di cenere.',
@@ -197,4 +197,125 @@ export function direzione(da, a) {
   if (a.y < da.y) return 'nord';
   if (a.y > da.y) return 'sud';
   return a.x > da.x ? 'est' : 'ovest';
+}
+
+// ---------- Editor del master ----------
+// Le stesse regole di _dungeon_valido (errori: il server lo rifiuterebbe) più i controlli di gioco (avvisi:
+// si può aprire lo stesso, ma forse non è quello che volevi).
+export const LATO_EDITOR = 8; // il server accetta x e y da 0 a 7
+export const MAX_STANZE = 16;
+export const LETTERE = 'ABCDEFGHIJKLMNOP';
+export const TIPI_PORTA = ['aperta', 'chiave', 'crepata', 'sbarrata', 'boss'];
+export const AZIONI_BOSS = {
+  colpo: 'Ti carica a testa bassa.',
+  polvere: 'Un ruggito ti stordisce: -1D alla prossima mossa.',
+  vola: 'Si alza in volo: per colpirlo serve Intuito.',
+  cura: 'Si ritira in un angolo e riprende fiato: +1 cuore.',
+};
+export const PREMI = { gemme: 'Gemme', chiavi: 'Una chiave', chiave_boss: 'La chiave del boss', oggetto: "L'oggetto speciale", cuori_max: 'Un contenitore di cuori', energie_max: 'Un contenitore di energie' };
+
+export function nuovoDungeon() {
+  return {
+    nome: 'Nuovo dungeon', intro: '', ingresso: 'A', oggetto: 'Lanterna',
+    stanze: { A: { nome: 'Ingresso', x: 3, y: 7, punti: ["L'ingresso del dungeon."], vasi: 2 } },
+    porte: [],
+  };
+}
+export const bossPredefinito = (oggetto = '') => ({
+  nome: 'Il Boss', cuori: 6, testo: '', debolezza: oggetto,
+  azioni: ['colpo', 'polvere', 'cura'].map((tipo) => ({ tipo, testo: AZIONI_BOSS[tipo] })),
+});
+
+// stanze collegate da una porta (aperta o no) a partire dall'ingresso
+function raggiungibili(def) {
+  const visti = new Set([def.ingresso]), coda = [def.ingresso];
+  while (coda.length) {
+    const k = coda.shift();
+    for (const p of def.porte) {
+      const altra = p.a === k ? p.b : p.b === k ? p.a : null;
+      if (altra && !visti.has(altra)) { visti.add(altra); coda.push(altra); }
+    }
+  }
+  return visti;
+}
+
+export function controllaDungeon(def) {
+  const errori = [], avvisi = [];
+  const stanze = Object.entries(def.stanze || {});
+  if (!def.nome?.trim()) errori.push('Dai un nome al dungeon.');
+  if ((def.nome || '').length > 60) errori.push('Il nome del dungeon è troppo lungo (massimo 60 caratteri).');
+  if ((def.intro || '').length > 400) errori.push("L'introduzione è troppo lunga (massimo 400 caratteri).");
+  if (stanze.length < 2) errori.push('Servono almeno 2 stanze.');
+  if (stanze.length > MAX_STANZE) errori.push(`Al massimo ${MAX_STANZE} stanze.`);
+  if (!def.stanze?.[def.ingresso]) errori.push("Scegli quale stanza è l'ingresso.");
+  const bossi = stanze.filter(([, s]) => s.sfida?.tipo === 'boss');
+  if (bossi.length > 1) errori.push('Può esserci una sola stanza del boss.');
+  for (const [k, s] of stanze) {
+    const n = `Stanza ${k}`;
+    if (!/^[A-Z]$/.test(k)) errori.push(`${n}: lettera non valida.`);
+    if (!s.nome?.trim()) errori.push(`${n}: manca il nome.`);
+    if ((s.nome || '').length > 40) errori.push(`${n}: nome troppo lungo (massimo 40 caratteri).`);
+    if ((s.punti || []).length > 6) errori.push(`${n}: al massimo 6 righe di descrizione.`);
+    if (!((s.vasi ?? 0) >= 0 && (s.vasi ?? 0) <= 6)) errori.push(`${n}: da 0 a 6 vasi.`);
+    const f = s.sfida;
+    if (f?.tipo === 'mostri') {
+      if (!f.mostri?.length) errori.push(`${n}: aggiungi almeno un mostro.`);
+      if (f.mostri?.length > 6) errori.push(`${n}: al massimo 6 mostri.`);
+      if (f.mostri?.some((m) => !(m.cuori >= 1 && m.cuori <= 9))) errori.push(`${n}: ogni mostro ha da 1 a 9 cuori.`);
+      if (f.mostri?.some((m) => !m.nome?.trim())) errori.push(`${n}: un mostro non ha il nome.`);
+    } else if (f?.tipo === 'enigma') {
+      if (!f.attributi?.length) errori.push(`${n}: scegli almeno un attributo per l'enigma.`);
+      if (!(f.serve >= 1 && f.serve <= 6)) errori.push(`${n}: l'enigma chiede da 1 a 6 riuscite.`);
+      if (!f.testo?.trim()) avvisi.push(`${n}: scrivi cosa bisogna fare per risolvere l'enigma.`);
+    }
+    if (s.forziere?.premio?.oggetto !== undefined && !s.forziere.premio.oggetto) errori.push(`${n}: scegli l'oggetto del forziere.`);
+    if (s.forziere?.premio?.gemme !== undefined && !(s.forziere.premio.gemme >= 1)) errori.push(`${n}: quante gemme nel forziere?`);
+    if (s.forziere?.dopo && !f) avvisi.push(`${n}: il forziere "si apre dopo la sfida", ma la stanza non ha sfide.`);
+  }
+  if (bossi.length === 1) {
+    const b = def.boss || {};
+    if (!b.nome?.trim() || b.nome.length > 40) errori.push('Il boss ha bisogno di un nome (massimo 40 caratteri).');
+    if (!(b.cuori >= 1 && b.cuori <= 20)) errori.push('Il boss ha da 1 a 20 cuori.');
+    if (!b.azioni?.length) errori.push('Scegli almeno una mossa del boss.');
+    if (b.debolezza && !stanze.some(([, s]) => s.forziere?.premio?.oggetto === b.debolezza)) avvisi.push(`Nessun forziere contiene ${b.debolezza}: lo stordisce solo chi ce l'ha già.`);
+  } else avvisi.push('Non c\'è un boss: il dungeon non si può completare e resta aperto fino alla data di chiusura.');
+  for (const p of def.porte || []) {
+    if (!def.stanze[p.a] || !def.stanze[p.b]) errori.push('Una porta collega una stanza che non c\'è più.');
+    if (!TIPI_PORTA.includes(p.tipo)) errori.push(`Porta ${p.a}–${p.b}: tipo sconosciuto.`);
+    if (p.tipo === 'sbarrata') {
+      const s = def.stanze[p.apre];
+      if (!s) errori.push(`Porta sbarrata ${p.a}–${p.b}: scegli la stanza che la apre.`);
+      else if (!s.sfida || s.sfida.tipo === 'boss') errori.push(`Porta sbarrata ${p.a}–${p.b}: la stanza ${p.apre} non ha un enigma o dei mostri da superare.`);
+    }
+  }
+  if (errori.length) return { errori, avvisi };
+  const raggiunte = raggiungibili(def);
+  const isolate = stanze.map(([k]) => k).filter((k) => !raggiunte.has(k));
+  if (isolate.length) avvisi.push(`Nessuna porta porta a ${isolate.join(', ')}: dall'ingresso non ci si arriva.`);
+  const conChiave = def.porte.filter((p) => p.tipo === 'chiave').length;
+  const chiavi = stanze.filter(([, s]) => s.forziere?.premio?.chiavi).length + stanze.filter(([, s]) => s.sfida?.tipo === 'mostri' && s.sfida.chiave).length;
+  if (conChiave > chiavi) avvisi.push(`${conChiave} ${conChiave === 1 ? 'porta chiusa' : 'porte chiuse'} a chiave ma solo ${chiavi} ${chiavi === 1 ? 'chiave' : 'chiavi'} nel dungeon: servono quelle degli eroi.`);
+  const portaBoss = def.porte.some((p) => p.tipo === 'boss'), chiaveBoss = stanze.some(([, s]) => s.forziere?.premio?.chiave_boss);
+  if (portaBoss && !chiaveBoss) errori.push('C\'è la grande porta del boss ma nessun forziere con la chiave del boss.');
+  if (!portaBoss && chiaveBoss) avvisi.push('C\'è la chiave del boss ma nessuna grande porta da aprire.');
+  if (def.porte.some((p) => p.tipo === 'crepata') && !stanze.some(([, s]) => s.vasi > 0)) avvisi.push('I muri crepati si aprono solo con le bombe e non ci sono vasi (che a volte ne danno una): servono le bombe degli eroi.');
+  return { errori, avvisi };
+}
+
+// toglie i campi vuoti prima di salvare o aprire
+export function pulisciDungeon(def) {
+  const d = structuredClone(def);
+  d.nome = d.nome.trim(); d.intro = (d.intro || '').trim();
+  for (const s of Object.values(d.stanze)) {
+    s.nome = s.nome.trim();
+    s.punti = (s.punti || []).map((p) => p.trim()).filter(Boolean);
+    if (!s.vasi) delete s.vasi;
+    if (!s.buio) delete s.buio;
+    if (!s.sfida) delete s.sfida;
+    if (!s.forziere) delete s.forziere;
+    if (s.sfida?.tipo === 'mostri' && !s.sfida.testo?.trim()) s.sfida.testo = s.sfida.mostri.length === 1 ? `${s.sfida.mostri[0].nome} attacca appena entri.` : `${s.sfida.mostri.length} mostri attaccano appena entri.`;
+  }
+  if (!Object.values(d.stanze).some((s) => s.sfida?.tipo === 'boss')) delete d.boss;
+  d.porte = d.porte.map(({ a, b, tipo, nascosta, apre }) => ({ a, b, tipo, ...(nascosta ? { nascosta: true } : {}), ...(tipo === 'sbarrata' ? { apre } : {}) }));
+  return d;
 }
