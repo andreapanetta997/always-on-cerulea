@@ -282,11 +282,127 @@ function disegna(s) {
     s.gc.putImageData(new ImageData(rasterizza(d.R, d.valori, d.stile, d.fermo), CELLA, CELLA), 0, 0);
     g.drawImage(s.cella, Math.round(d.x - CELLA / 2), Math.round(d.y - d.z - CELLA / 2));
   }
+  const scoppiati = s.critici.filter((c) => c.partito);
+  scoppiati.forEach((c) => disegnaCritico(s, c));
   for (const p of s.schegge) {
     const q = p.eta / p.vita, x = Math.round(p.x), y = Math.round(p.y);
     g.fillStyle = p.colori[Math.min(p.colori.length - 1, Math.floor(q * p.colori.length))];
     if (p.grande && q < 0.6) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } else g.fillRect(x, y, 1, 1);
   }
+  if (scoppiati.length) disegnaScritta(s, scoppiati.at(-1));
+}
+
+// ---------- critico: un 4 esplode, e ogni 4 in più fa la stessa cosa più in grande ----------
+const CRITICO = {
+  pausa: 0.42,          // secondi tra un 4 e il successivo
+  durata: 0.75,         // onda e raggi
+  scritta: 1.25,        // quanto resta la scritta
+  massimo: 5,           // oltre questo livello non cresce più (la scritta continua a contare)
+  stella: [26, 13],     // raggio dello scoppio: base, più tanto per livello
+  onda: [40, 24],       // raggio finale dell'onda d'urto
+  scintille: [22, 18],
+  scossa: 2,            // px di scossa per livello
+};
+const LETTERE = {
+  C: ['.###.', '##.##', '##...', '##...', '##...', '##.##', '.###.'], R: ['####.', '##.##', '##.##', '####.', '###..', '##.#.', '##.##'],
+  I: ['####', '.##.', '.##.', '.##.', '.##.', '.##.', '####'], T: ['######', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..'],
+  O: ['.###.', '##.##', '##.##', '##.##', '##.##', '##.##', '.###.'], '!': ['##', '##', '##', '##', '##', '..', '##'],
+  '×': ['.....', '.....', '##.##', '.###.', '.###.', '##.##', '.....'], 0: ['.###.', '##.##', '##.##', '##.##', '##.##', '##.##', '.###.'],
+  1: ['.##.', '###.', '.##.', '.##.', '.##.', '.##.', '####'], 2: ['.###.', '##.##', '...##', '..##.', '.##..', '##...', '#####'],
+  3: ['####.', '...##', '...##', '.###.', '...##', '...##', '####.'], 4: ['...##', '..###', '.#.##', '##.##', '#####', '...##', '...##'],
+  5: ['#####', '##...', '####.', '...##', '...##', '##.##', '.###.'], 6: ['.###.', '##...', '##...', '####.', '##.##', '##.##', '.###.'],
+  7: ['#####', '...##', '...##', '..##.', '..##.', '.##..', '.##..'], 8: ['.###.', '##.##', '##.##', '.###.', '##.##', '##.##', '.###.'],
+  9: ['.###.', '##.##', '##.##', '.####', '...##', '...##', '.###.'],
+};
+const SFUMA = ['#fffbe0', '#fffbe0', '#ffe68a', '#ffe68a', '#ffcf4a', '#ffa83a', '#ff8a3a'];
+const largaScritta = (t, k) => [...t].reduce((s, c) => s + (LETTERE[c][0].length + 1) * k, -k);
+function scrivi(g, testo, cx, y, k) {
+  const x0 = Math.round(cx - largaScritta(testo, k) / 2);
+  for (const [bordo, dx, dy] of [[1, 0, k], [1, -1, 0], [1, 1, 0], [1, 0, -1], [1, 0, 1], [0, 0, 0]]) {
+    let x = x0;
+    for (const c of testo) {
+      LETTERE[c].forEach((riga, j) => {
+        g.fillStyle = bordo ? '#3a1020' : SFUMA[j];
+        for (let i = 0; i < riga.length; i++) if (riga[i] === '#') g.fillRect(x + i * k + dx, y + j * k + dy, k, k);
+      });
+      x += (LETTERE[c][0].length + 1) * k;
+    }
+  }
+}
+// Riempie i pixel entro il raggio R col colore dato da f(distanza, angolo, x, y); null = trasparente
+function forma(s, cx, cy, R, f) {
+  const y1 = Math.min(s.h - 1, Math.ceil(cy + R)), x1 = Math.min(s.w - 1, Math.ceil(cx + R));
+  for (let y = Math.max(0, Math.floor(cy - R)); y <= y1; y++) {
+    let da = 0, prima = null;
+    for (let x = Math.max(0, Math.floor(cx - R)); x <= x1 + 1; x++) {
+      const dx = x - cx, dy = y - cy, q = Math.hypot(dx, dy);
+      const c = x <= x1 && q <= R ? f(q, Math.atan2(dy, dx), x, y) : null;
+      if (c === prima) continue;
+      if (prima) { s.g.fillStyle = prima; s.g.fillRect(da, y, x - da, 1); }
+      da = x; prima = c;
+    }
+  }
+}
+const retino = (x, y, quanto) => RETINO[(y & 3) * 4 + (x & 3)] + 0.5 < quanto;
+
+function esplodi(s, c) {
+  const l = c.livello;
+  c.partito = true;
+  spruzza(s, c.x, c.y, CRITICO.scintille[0] + CRITICO.scintille[1] * l, SCINTILLE, 90 + 45 * l);
+  if (!c.el.isConnected) return;
+  const colpo = 1.2 + 0.12 * l, a = CRITICO.scossa * l;
+  c.el.animate([{ scale: 1, filter: 'brightness(2.2)' }, { scale: colpo, filter: 'brightness(1.5)', offset: 0.25 }, { scale: 1, filter: 'none' }], { duration: 380, easing: 'ease-out' });
+  // trema solo il riquadro del tiro, non tutta la pagina
+  c.el.closest('.box, #dialog > *')?.animate([[0, 0], [-a, a / 2], [a, -a / 2], [-a / 2, -a / 2], [a / 2, a / 2], [0, 0]].map(([x, y]) => ({ translate: `${x}px ${y}px` })), { duration: 200 + 40 * l });
+}
+function disegnaCritico(s, c) {
+  const t = c.eta, l = c.livello, [R, dR] = CRITICO.stella, [O, dO] = CRITICO.onda, vivo = t / CRITICO.durata;
+  const x = Math.round(c.x), y = Math.round(c.y);
+  if (vivo < 1) {
+    if (l >= 3) { // raggi di luce che ruotano dietro
+      const L = (O + dO * l) * 1.25;
+      forma(s, x, y, L, (q, a, i, j) => (q > 27 && Math.sin(a * 10 + t * 5) > 0.35 && retino(i, j, 0.62 * (1 - vivo) * (1.1 - q / L)) ? '#ffe68a' : null));
+    }
+    // onda d'urto; dal secondo 4 ne parte anche una azzurra
+    for (const [ritardo, scala, colori] of [[0, 1, SCINTILLE], ...(l > 1 ? [[0.09, 0.8, ['#f0fbff', '#a4dcff', '#5fb4ff', '#3490dc']]] : [])]) {
+      const p = Math.min(1, (t - ritardo) / 0.5);
+      if (p <= 0 || p >= 1) continue;
+      const r = 20 + (1 - (1 - p) ** 3) * (O + dO * l - 20) * scala, spesso = (3 + l * 1.4) * (1 - p) + 1;
+      forma(s, x, y, r, (q, a, i, j) => (q > r - spesso && retino(i, j, 1.5 - p) ? colori[Math.min(3, Math.floor(p * 4))] : null));
+    }
+    // scoppio a punte: pieno per un attimo, poi si svuota dal centro e il dado ricompare
+    if (t < 0.32) {
+      const cresce = Math.min(1, 0.55 + t * 6), grande = (R + dR * l) * cresce, vuoto = t < 0.07 ? 0 : 22 + (t - 0.07) * 4 * (R + dR * l - 14), punte = 7 + l;
+      forma(s, x, y, grande, (q, a) => {
+        const d = Math.abs((((a / Math.PI / 2 + 0.5) * punte + c.giro) % 1) * 2 - 1), orlo = grande * (0.5 + 0.5 * d ** 1.6);
+        if (q > orlo || q < vuoto) return null;
+        const f = q / orlo;
+        return f < 0.6 ? '#fffbe0' : f < 0.82 ? '#ffe68a' : f < 0.94 ? '#ffcf4a' : '#ff8a3a';
+      });
+    }
+  }
+}
+function disegnaScritta(s, c) {
+  const l = c.livello, p = c.eta / CRITICO.scritta;
+  if (p >= 1 || (p > 0.8 && Math.floor(c.eta * 24) % 2)) return; // alla fine lampeggia e sparisce
+  const k = l > 1 ? 3 : 2, balzo = c.eta < 0.07 && largaScritta('CRITICO!', k + 1) < s.w - 6 ? 1 : 0, conta = `×${l === CRITICO.massimo ? c.numero : l}`, kc = Math.min(6, l + 2);
+  const alto = 7 * k + (l > 1 ? 7 * kc + 5 : 0), mezzo = largaScritta('CRITICO!', k + balzo) / 2 + 3;
+  // sopra i dadi, senza coprire i numeri e senza uscire dallo schermo
+  const x = Math.max(mezzo, Math.min(s.w - mezzo, l > 1 ? c.cx : c.x));
+  const y = Math.round(Math.max(6, Math.min(s.h - alto - 6, c.cima - alto - 8 - Math.min(1, c.eta * 5) * 5)));
+  if (l > 1) scrivi(s.g, conta, x, y - balzo * 3, kc + balzo);
+  scrivi(s.g, 'CRITICO!', x, y + alto - 7 * k, k + balzo);
+}
+function aggiornaCritici(s, dt) {
+  for (const c of s.critici) {
+    if (c.el.isConnected) {
+      const b = c.el.getBoundingClientRect(), g = c.el.parentElement.getBoundingClientRect();
+      c.x = (b.x + b.width / 2) / SCALA; c.y = (b.y + b.height / 2) / SCALA; c.cx = (g.x + g.width / 2) / SCALA; c.cima = (c.livello > 1 ? g.y : b.y) / SCALA;
+    }
+    c.eta += dt;
+    if (c.eta >= 0 && !c.partito) esplodi(s, c);
+  }
+  s.critici = s.critici.filter((c) => c.eta < CRITICO.scritta);
 }
 
 /**
@@ -294,6 +410,7 @@ function disegna(s) {
  * Restituisce lo strato: va passato ad atterra(), oppure tolto con remove() se il tiro fallisce.
  */
 export async function lancio(n, ms, tinte = []) {
+  document.querySelector('.lancio.finito')?.remove(); // un critico ancora in corso lascia il posto al nuovo tiro
   const strato = document.createElement('div');
   strato.className = 'lancio';
   document.body.append(strato);
@@ -302,7 +419,7 @@ export async function lancio(n, ms, tinte = []) {
   cv.style.width = w * SCALA + 'px'; cv.style.height = h * SCALA + 'px';
   strato.append(cv);
   const quanti = n > 0 ? n : 2;
-  const s = { w, h, g: cv.getContext('2d'), cella, gc: cella.getContext('2d'), schegge: [], dadi: [] };
+  const s = { w, h, g: cv.getContext('2d'), cella, gc: cella.getContext('2d'), schegge: [], dadi: [], critici: [] };
   for (let i = 0; i < quanti; i++) {
     s.dadi.push({
       x: w * (i + 0.5) / quanti, y: h + 30 + caso(0, 20), z: caso(10, 40),
@@ -320,7 +437,8 @@ export async function lancio(n, ms, tinte = []) {
     s.dadi.forEach((d) => (d.meta ? plana(s, d, ora) : muovi(s, d, dt)));
     s.schegge.forEach((p) => { p.eta += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; });
     s.schegge = s.schegge.filter((p) => p.eta < p.vita);
-    if (s.finito && !s.schegge.length) return strato.remove();
+    aggiornaCritici(s, dt);
+    if (s.finito && !s.schegge.length && !s.critici.length) return strato.remove();
     disegna(s);
     requestAnimationFrame(passo);
   };
@@ -339,10 +457,15 @@ export async function atterra(strato, dove) {
       d.valori = altre(+finali[i].querySelector('img').alt);
       d.meta = { el: finali[i], da: performance.now() + i * 90, ms: 650, x0: d.x, y0: d.y, z0: d.z, x: d.x, y: d.y, asse, angolo: angolo + Math.PI * 2, arrivato };
     })));
-    // il dado che conta si accende; un 4 fa scintille
-    s.dadi.forEach((d, i) => { if (finali[i].classList.contains('top')) spruzza(s, d.x, d.y, d.valori[0] === 4 ? 34 : 8, SCINTILLE, d.valori[0] === 4 ? 130 : 70); });
+    // i dadi che contano si accendono; ogni 4 che conta è un critico, uno dopo l'altro e sempre più grande
+    const quattro = [];
+    s.dadi.forEach((d, i) => {
+      if (!finali[i].classList.contains('top')) return;
+      if (d.valori[0] === 4) quattro.push(finali[i]); else spruzza(s, d.x, d.y, 8, SCINTILLE, 70);
+    });
+    s.critici = quattro.map((el, i) => ({ el, numero: i + 1, livello: Math.min(CRITICO.massimo, i + 1), eta: -i * CRITICO.pausa, giro: Math.random(), x: 0, y: 0, cx: 0, cima: 0, partito: false }));
     s.dadi = []; s.finito = true;
-    strato.classList.add('finito'); // restano solo le scintille: si può già ritirare
+    strato.classList.add('finito'); // restano solo gli effetti: si può già ritirare
   } else strato.remove();
   gruppo?.classList.replace('attesa', 'mostra');
 }
