@@ -94,7 +94,7 @@ Web app per giocare a *Heroes of Cerulea* con una variante: i dungeon si giocano
 | `index.html` | pagina unica dell'app |
 | `app.js` | tutte le schermate, la logica, il login e il Realtime |
 | `data.js` | dati del manuale: stirpi, oggetti speciali, nomi, colori, luoghi, tabelle casuali, modelli di scenario |
-| `dadi.js` | dadi a quattro facce in pixel art: disegno 3D a bassa risoluzione, lancio, atterraggio, scintille; skin in `SKIN` (colori + trama), critico sui 4 (`CRITICO`: ogni 4 che conta esplode, il successivo più grande); scelte da Altro e salvate nel telefono (`localStorage` `skin-dadi`) |
+| `dadi.js` | dadi a quattro facce in pixel art: disegno 3D a bassa risoluzione, lancio, atterraggio, scintille; skin in `SKIN` (colori + trama), critico sui 4 (`CRITICO`: ogni 4 che conta esplode, il successivo più grande; disegno diverso per ogni skin in `EFFETTI`); scelte da Altro e salvate nel telefono (`localStorage` `skin-dadi`) |
 | `stanze.js` | mappa illustrata dei dungeon: disegna ogni stanza in pixel art dalle parole della sua descrizione |
 | `sprite.js` | pixel art generata in codice: cuori, energie; sceglie anche i disegni di eroi, bestie e mostri |
 | `icone.js` | icone 16×16 con luci e ombre, e l'icona adatta a ogni oggetto della borsa (`iconaOggetto`) |
