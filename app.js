@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
 import * as G from './dungeon.js';
 import * as E from './editor.js';
-import { dado, lancio, atterra } from './dadi.js';
+import { dado, lancio, atterra, SKIN, skinDadi, scegliSkin } from './dadi.js';
 import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
@@ -1340,6 +1340,11 @@ function tabOpzioni() {
     <div class="codice">${esc(S.c.join_code)}</div>
     <p class="small muted" style="text-align:center">I tuoi amici aprono l'app, creano un account e inseriscono questo codice.</p>
     <button class="full secondario" data-act="condividi">Condividi invito</button></div>` : ''}
+  <div class="box"><h2 style="margin-top:0">Aspetto dei dadi</h2>
+    <div class="skin-dadi">${Object.entries(SKIN).map(([k, s]) => `<button class="secondario ${k === skinDadi() ? 'scelta' : ''}" data-act="skin-dadi" data-skin="${k}" aria-pressed="${k === skinDadi()}">${dado(4, 'neutro', k)}<span>${s.nome}</span></button>`).join('')}</div>
+    <button class="full" data-act="tira-dd">Prova il lancio</button>
+    <div id="esito-altro"></div>
+    <p class="small muted">La scelta vale per tutti i tuoi tiri su questo dispositivo. Il dado che conta resta sempre d'oro.</p></div>
   <div class="box"><h2 style="margin-top:0">Notifiche</h2>
     <p>Stato: <b>${statoN}</b></p>
     ${isIOS && !isStandalone ? `<p class="small">Su iPhone le notifiche funzionano solo dall'app installata: in Safari tocca <b>Condividi</b> ⬆️ → <b>Aggiungi alla schermata Home</b>, poi apri Cerulea dall'icona e torna qui.</p>` : ''}
@@ -1505,6 +1510,7 @@ const azioni = {
     mostraTiro(box);
     atterra(strato, box);
   },
+  'skin-dadi': (el) => { scegliSkin(el.dataset.skin); render(); },
   'tira-dd': () => { const v = D.tiraDD(); return tiroLibero([Math.floor(v / 10), v % 10], `DD: ${v}`); },
   'tira-1d': () => { const v = d4(); return tiroLibero([v], `1D: ${v}`); },
   'nuovo-evento': () => {
@@ -1578,7 +1584,7 @@ const azioni = {
     const chiamata = prova
       ? sb.rpc('prova_minigioco', { p_gioco: gioco, p_mossa: mossa, p_passi: S.prove[gioco]?.passi || 0, p_dati: S.prove[gioco]?.dati || {} })
       : sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: gioco, p_casella: mossa });
-    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(2, 1100, ['ceruleo', 'viola']) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
+    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(2, 1100, ['base', 'viola']) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
     if (error) { strato?.remove(); errore(error); return render(); }
     if (pesca) {
       const preso = prova ? mossa === 1 : data.dati?.preso;
