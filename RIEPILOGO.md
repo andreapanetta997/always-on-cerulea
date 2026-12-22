@@ -149,7 +149,7 @@ Un'immagine per personaggio, 6 per stirpe: `sprite/<stirpe>/<tipo>-<corporatura>
 - Tipo 1 = maschi, Tipo 2 = femmine.
 - Corporatura 1–3 = esile, normale, robusto.
 
-Pixel art 56×66 (stile "slanciato", scelto il 22/12, con luci, posa di tre quarti e ombra a terra), con i pixel dei paesaggi e il contorno di icone e mostri. `spriteEroe(h, scala)` li ingrandisce di un numero intero: 2 nelle scene, 3 nella creazione dell'eroe.
+Pixel art 56×66 (stile "slanciato", scelto il 22/12, con luci, posa di tre quarti, ombra a terra e dettagli dei materiali), con i pixel dei paesaggi e il contorno di icone e mostri. `spriteEroe(h, scala)` li ingrandisce di un numero intero: 2 nelle scene, 3 nella creazione dell'eroe.
 Per cambiarne uno basta sostituire il PNG con lo stesso nome, a 56×66 pixel. Li disegna `eroi.py` in `/mnt/project-files/sprite-eroi/sorgenti/`.
 Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, per compatibilità.
 
