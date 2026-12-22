@@ -55,7 +55,7 @@ Web app per giocare a *Heroes of Cerulea* con una variante: i dungeon si giocano
 | Backend | **Supabase**: Postgres + RLS, Auth, Realtime, Edge Function |
 | Notifiche | Web Push (VAPID) tramite la Edge Function `notifica` (Deno + `web-push`) |
 | Hosting | **Vercel**, file statici |
-| Stile | pixel art moderna: paesaggi illustrati, pannelli con angoli a gradini, font *Jersey 15* (titoli, bottoni) e *Handjet* (testo) |
+| Stile | pixel art moderna: paesaggi illustrati, pannelli con angoli a gradini, font *Jersey 15* (titoli, bottoni) e *Chakra Petch* (testo; Handjet si sgranava sugli schermi a densità normale) |
 
 ### Supabase
 - **Progetto:** `heroes-of-cerulea` (id `haztqbqjxcajbwgvdhvg`), regione eu-central-1, piano gratuito.
