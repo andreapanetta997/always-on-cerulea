@@ -150,6 +150,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 /* Scheda eroe */
 .risorse { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .sprite { flex: none; image-rendering: pixelated; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
+.sprite.fine { image-rendering: auto; } /* disegni ad alta definizione: ridotti in modo morbido */
 .sprite-anteprima { height: 240px; display: flex; justify-content: center; align-items: flex-end; margin: -8px -8px 10px; padding-bottom: 12px; }
 .stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 2px dashed rgba(138,144,184,.25); }
 .stat:last-child { border-bottom: none; }
