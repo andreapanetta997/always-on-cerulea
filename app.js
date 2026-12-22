@@ -3,6 +3,8 @@ import * as D from './data.js';
 import * as G from './dungeon.js';
 import * as E from './editor.js';
 import * as I from './stanze.js';
+import { paesaggio } from './paesaggi.js';
+import { iconaOggetto } from './icone.js';
 import { dado, lancio, atterra, SKIN, skinDadi, scegliSkin } from './dadi.js';
 import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
 
@@ -260,11 +262,24 @@ function barra(titolo, indietro) {
   </div>`;
 }
 
+// ---- Vedute: il paesaggio della casella del gruppo, all'ora vera (paesaggi.js) ----
+const terrenoGruppo = (c = S.c) => (c?.posizione ? D.terrenoDi(c.posizione) : 'G');
+// gli eroi in fila sul paesaggio; il proprio sta davanti, un po' più grande
+const inFila = (eroi, mioId, alto = 84) => `<div class="fila">${[...eroi].sort((a, b) => (a.id === mioId) - (b.id === mioId))
+  .map((h) => `<span class="${h.id === mioId ? 'mio' : ''}">${spriteEroe(h, h.id === mioId ? alto * 1.12 : alto)}</span>`).join('')}</div>`;
+function vedutaCampagna() {
+  const t = terrenoGruppo(), pos = S.c.posizione;
+  return `<div class="veduta ${paesaggio(t, undefined, 88, 54)}">
+    <span class="targa">${ic('mappa')} ${pos ? `${D.TERRENI[t].nome} · ${pos}` : 'In viaggio'}</span>
+    ${SPRITE_EROI ? inFila(S.eroi, mioEroe()?.id) : ''}</div>`;
+}
+
 // ---- Accesso ----
 function vistaAuth() {
   const reg = S.authMode === 'registrati';
   return `
-  <div class="logo">${stemma(6)}ALWAYS ON<big>CERULEA</big>l'avventura continua tra una sessione e l'altra</div>
+  <div class="veduta accesso ${paesaggio('C', undefined, 170, 128)}"><div class="logo">${stemma(4)}<span>Always On</span><big>Cerulea</big></div></div>
+  <p class="motto">L'avventura continua tra una sessione e l'altra</p>
   <form class="box" data-form="auth">
     <h2 style="margin-top:0">${reg ? 'Nuovo avventuriero' : 'Bentornato, eroe'}</h2>
     ${reg ? `<label for="f-nome">Il tuo nome (quello vero, non dell'eroe)</label><input id="f-nome" name="nome" required maxlength="40" autocomplete="nickname">` : ''}
@@ -281,10 +296,11 @@ function vistaHome() {
   const master = S.campagne.filter((c) => c.ruolo === 'master');
   const gioco = S.campagne.filter((c) => c.ruolo === 'giocatore');
   const card = (c) => `
-    <div class="box click" data-act="vai" data-to="#/c/${c.id}">
+    <div class="box click campagna" data-act="vai" data-to="#/c/${c.id}">
+      <div class="striscia ${paesaggio(terrenoGruppo(c), undefined, 62, 40)}">${c.eroe && SPRITE_EROI ? inFila([c.eroe], c.eroe.id, 78) : ''}</div>
       <div class="row spread">
         <h3 style="margin:0">${esc(c.name)}</h3>
-        ${c.pendenti ? `<span class="stato risposto">${c.pendenti} ${c.ruolo === 'master' ? 'da risolvere' : 'nuove'}</span>` : ''}
+        ${c.pendenti ? `<span class="stato risposto">${c.pendenti} ${c.ruolo === 'master' ? 'da risolvere' : c.pendenti === 1 ? 'nuova' : 'nuove'}</span>` : ''}
       </div>
       ${c.minigioco ? `<p class="small pronto">${ic('scintilla')} Minigioco del giorno pronto${c.serie ? ` · ${ic('fiamma')} non perdere la serie di ${c.serie} ${c.serie === 1 ? 'giorno' : 'giorni'}!` : ''}</p>` : ''}
       <p class="muted small">${c.ruolo === 'master' ? 'Sei il master' : `Giochi come <b>${esc(c.eroe?.name)}</b> (${esc(c.eroe?.stirpe)})`}</p>
@@ -329,7 +345,7 @@ function vistaCreaEroe(codice) {
   ${S.nomeCampagna ? `<p class="small">Ti unisci a <b>${esc(S.nomeCampagna)}</b>.</p>` : ''}
   <form class="box pergamena" data-form="crea-eroe">
     <input type="hidden" name="codice" value="${esc(codice)}">
-    ${SPRITE_EROI ? '<div class="sprite-anteprima" id="sprite-anteprima"></div>' : ''}
+    ${SPRITE_EROI ? `<div class="sprite-anteprima ${paesaggio('G', undefined, 120, 84)}" id="sprite-anteprima"></div>` : ''}
     <label for="f-eroe">Nome dell'eroe</label>
     <div class="row"><input id="f-eroe" name="nome" required maxlength="30" class="grow" value="${esc(pick(D.NOMI))}"><button type="button" class="icona secondario" data-act="dado-campo" data-campo="nome" data-lista="NOMI" title="Tira un nome">${ic('dado')}</button></div>
     <label>Stirpe</label>
@@ -359,7 +375,7 @@ function anteprimaEroe() {
   document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
   if (SPRITE_EROI) {
     // cambia solo il src dell'immagine esistente: ricrearla la fa sparire per un attimo (lampeggio)
-    const box = document.getElementById('sprite-anteprima'), nuovo = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 300);
+    const box = document.getElementById('sprite-anteprima'), nuovo = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 200);
     const img = box.querySelector('img'), src = nuovo.match(/src="([^"]+)"/)[1];
     if (!img) box.innerHTML = nuovo; else if (img.getAttribute('src') !== src) img.src = src;
   }
@@ -397,6 +413,7 @@ function vistaCampagna() {
   return `
   ${barra(S.c.name, '#/')}
   <nav class="tabs">${tabs.map(([k, l, n, i]) => `<button class="${S.tab === k ? 'attivo' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="vai" data-to="#/c/${S.c.id}/${k}"><span class="tab-ic">${ic(i)}${n ? `<span class="badge">${n}</span>` : ''}</span>${l}</button>`).join('')}</nav>
+  ${['avventure', 'eventi'].includes(S.tab) ? vedutaCampagna() : ''}
   ${corpo}`;
 }
 
@@ -410,7 +427,7 @@ function chipsEffetti(e) {
     if (def.num) { if (+v) out.push(`<span class="chip ${v > 0 ? 'pos' : 'neg'}">${def.pix ? ic(def.pix) : def.icona} ${v > 0 ? '+' : ''}${v} ${def.nome}</span>`); }
     else for (const x of v || []) {
       const cls = k.startsWith('segni') ? 'segno' : k.endsWith('remove') ? 'neg' : 'pos';
-      out.push(`<span class="chip ${cls}">${def.icona} ${esc(x)}</span>`);
+      out.push(`<span class="chip ${cls}">${k === 'oggetti_add' ? ic(iconaOggetto(x)) : def.icona} ${esc(x)}</span>`);
     }
   }
   return out.join('');
@@ -497,6 +514,9 @@ const serieViva = (miei) => {
 // lunedì della settimana corrente (ora di Roma), per l'obiettivo di gruppo
 const lunediRoma = () => { const d = new Date(giornoRoma() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
 const RISCHIO = [20, 35, 45, 55, 65]; // % di perdere tutto a ogni colpo: uguale a esito_minigioco sul server
+// sfondo delle scene: terreno, ora (vuota = adesso) e riga dell'orizzonte
+const SFONDI = { cespugli: ['G', undefined, 30], rocce: ['R', undefined, 24], luci: ['P', 'notte', 34], scava: ['D', undefined, 34], ghiaccio: ['N', undefined, 32], bivacco: ['F', 'notte', 46] };
+const scena = (g) => `scena scena-${g} ${SFONDI[g] ? paesaggio(SFONDI[g][0], SFONDI[g][1], g === 'bivacco' ? 80 : 100, SFONDI[g][2]) : ''}`;
 const MINIGIOCHI = {
   cespugli: { nome: 'Cespugli', tipo: 'scegli', n: 6, disegno: cespuglio, invito: 'Scuoti un cespuglio: chissà cosa ci trovi.' },
   rocce: { nome: 'Rocce', tipo: 'scegli', n: 6, disegno: roccia, invito: 'Spacca una roccia: a volte dentro c\'è qualcosa che luccica.' },
@@ -535,7 +555,7 @@ function boxMinigioco(eroe, prova = null) {
   if (g.tipo === 'scegli') {
     // un'unica scena: gli oggetti sono sparsi a mano, quelli più in alto sono più lontani e più piccoli
     const posti = g.n === 3 ? [[22, 48], [52, 30], [80, 56]] : [[16, 42], [48, 34], [82, 44], [28, 76], [62, 72], [86, 82]];
-    corpo = `<div class="scena scena-${gioco}">${posti.map(([x, y], i) => {
+    corpo = `<div class="${scena(gioco)}">${posti.map(([x, y], i) => {
       const dove = `style="--i:${i};--x:${x}%;--y:${y}%;--s:${(0.6 + y / 100 * 0.6).toFixed(2)}"`;
       if (!finita) return tasto(i, g.disegno(), 'mini-casella').replace('<button', `<button ${dove} aria-label="${g.nome} ${i + 1}"`);
       if (i !== p.casella) return `<div class="mini-casella spento" ${dove}>${g.disegno()}</div>`;
@@ -543,12 +563,12 @@ function boxMinigioco(eroe, prova = null) {
     }).join('')}</div>`;
   } else if (g.tipo === 'pesca') {
     const { x, y } = LAGO_GALLEGGIANTE;
-    corpo = `<div class="lago ${finita ? 'fermo' : ''}" style="--gx:${x / 96 * 100}%;--gy:${y / 56 * 100}%">${lago()}<i class="ombra"></i><i class="cerchio"></i><i class="cerchio due"></i><i class="spruzzo"></i>${galleggiante()}</div>${finita
+    corpo = `<div class="lago ${paesaggio('W', undefined, 100, 34)} ${finita ? 'fermo' : ''}" style="--gx:${x / 96 * 100}%;--gy:${y / 56 * 100}%">${lago()}<i class="ombra"></i><i class="cerchio"></i><i class="cerchio due"></i><i class="spruzzo"></i>${galleggiante()}</div>${finita
       ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
       : `${aiuto('Esca luccicante') || p?.dati?.esca ? `<p class="small">${ic('amo')} Esca luccicante: il galleggiante resta sotto il doppio del tempo.</p>` : ''}<button class="full" data-act="pesca-lancia">${ic('amo')} Lancia la lenza</button>${tasto(0, 'Tira!', 'full pesca-tira').replace('<button', '<button hidden')}`}`;
   } else if (g.tipo === 'rischio') {
     const passi = p?.passi || 0, perso = finita && passi > 0 && !p.premio.gemme;
-    corpo = `<div class="scena scena-${gioco}"><div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? ic('croce') : ic('gemma')) : ''}</div>`).join('')}</div></div>
+    corpo = `<div class="${scena(gioco)}"><div class="buche">${Array.from({ length: 5 }, (_, i) => `<div class="buca ${i < passi ? (perso && i === passi - 1 ? 'persa' : 'presa') : ''}">${i < passi ? (perso && i === passi - 1 ? ic('croce') : ic('gemma')) : ''}</div>`).join('')}</div></div>
       ${finita ? `<div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${perso ? `<span class="small">${g.perdita}</span>` : premio()}</div>`
         : `<p class="small">Gemme in mano: <b>${passi}</b></p><div class="row">${tasto(1, !passi && aiuto('Pala robusta') ? `${g.verbo} (${ic('pala')} senza rischio)` : `${g.verbo} (rischio ${RISCHIO[passi]}%)`, 'grow')}${passi ? tasto(0, `Fermati e tieni ${passi}`, 'secondario grow') : ''}</div>`}`;
   } else if (g.tipo === 'oste') {
@@ -563,7 +583,7 @@ function boxMinigioco(eroe, prova = null) {
       : `<div class="scena scena-oste"><div class="giri">${giri}</div></div>
         <div class="verdetto">Tu ${d.tu[0] + d.tu[1]} · Oste ${d.oste[0] + d.oste[1]}${d.raddoppio ? ' · posta raddoppiata' : ''}</div><div class="mini-esito">${premio()}</div>`;
   } else {
-    corpo = `<div class="scena scena-bivacco"><span class="tenda">${ic('tenda')}</span><span class="falo">${ic('fiamma')}</span><span class="luna">${ic('luna')}</span></div>` + (finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
+    corpo = `<div class="${scena('bivacco')}"><span class="tenda">${ic('tenda')}</span><span class="falo">${ic('fiamma')}</span></div>` + (finita ? `<p><b>${BIVACCO[p.casella]}</b></p><div class="mini-esito ${S.rivela === p.id ? 'rivela' : ''}">${premio()}</div>`
       : `<div class="bivacco">${BIVACCO.map((b, i) => tasto(i, b, 'opzione')).join('')}</div>`);
   }
   return `<div class="box pergamena minigioco" data-gioco="${gioco}">
@@ -628,6 +648,7 @@ async function scegli(evId, i, testo) {
 }
 
 // ---- Scheda eroe (giocatore e master) ----
+const ICONE_ATTRIBUTI = { forza: 'pugno', coraggio: 'scudo', intuito: 'occhio' };
 function schedaEroe(h, modificabile) {
   const slot = h.borsa_grande ? 8 : 4, usati = slotUsati(h);
   const pips = (n, max, icona) => Array.from({ length: max }, (_, i) => icona(i < n)).join('');
@@ -639,15 +660,17 @@ function schedaEroe(h, modificabile) {
     ${edit ? `<button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="1" aria-label="più ${aria}">+</button>` : ''}</div>`;
   };
   const st = D.STIRPI[h.stirpe];
-  return `<div class="box">
-    <div class="row" style="flex-wrap:nowrap;gap:14px">${SPRITE_EROI ? spriteEroe(h, 110) : ''}<div><h2 style="margin:0 0 4px">${esc(h.name)}</h2>
-      <span class="muted small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
-    <p class="small">${ic('scintilla')} ${esc(st?.speciale || '')}</p>
-    <div class="row spread" style="margin-top:10px"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>
-      ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="-1" aria-label="perdi cuore">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="cuori" data-d="1" aria-label="recupera cuore">+</button></div>` : ''}</div>
-    <div class="row spread"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>
-      ${modificabile ? `<div class="row"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="energie" data-d="-1" aria-label="spendi energia">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="energie" data-d="1" aria-label="recupera energia">+</button></div>` : ''}</div>
-    <div class="attributi" style="margin:12px 0">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<div class="attributo"><div class="l">${a.nome}</div><div class="n">${h[k]}</div></div>`).join('')}</div>
+  const piuMeno = (campo, meno, piu) => (modificabile ? `<div class="piumeno"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="-1" aria-label="${meno}">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="1" aria-label="${piu}">+</button></div>` : '');
+  // la borsa è una griglia di caselle: bombe, oggetti e posti liberi
+  const casella = (o, i) => (modificabile ? `<button class="slot" data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere" aria-label="${esc(o)}, tocca per rimuovere">` : '<div class="slot">')
+    + `${ic(iconaOggetto(o))}<span>${esc(o)}</span>${modificabile ? '<i aria-hidden="true">✕</i></button>' : '</div>'}`;
+  return `<div class="box scheda">
+    <div class="ritratto-eroe ${paesaggio(terrenoGruppo(), undefined, 88, 54)}">${SPRITE_EROI ? spriteEroe(h, 148) : ''}
+      <div class="nome-eroe"><h2>${esc(h.name)}</h2><span class="small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
+    <div class="row spread barra-vita"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>${piuMeno('cuori', 'perdi cuore', 'recupera cuore')}</div>
+    <div class="row spread barra-vita"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>${piuMeno('energie', 'spendi energia', 'recupera energia')}</div>
+    <div class="attributi" style="margin:12px 0">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<div class="attributo">${ic(ICONE_ATTRIBUTI[k])}<div class="n">${h[k]}</div><div class="l">${a.nome}</div></div>`).join('')}</div>
+    <p class="small speciale">${ic('scintilla')} <span>${esc(st?.speciale || '')}</span></p>
     ${ctl('gemme', `${ic('gemma')} Gemme`, h.gemme)}
     ${ctl('chiavi', `${ic('chiave')} Chiavi`, h.chiavi)}
     ${ctl('spuntini', `${ic('mela')} Spuntini <span class="muted small">(+1♥ +1✦)</span>`, h.spuntini)}
@@ -655,13 +678,13 @@ function schedaEroe(h, modificabile) {
     ${ctl('bombe', `${ic('bomba')} Bombe`, h.bombe ?? 0)}
     ${ctl('frammenti', `${ic('frammento')} Frammenti della Trinità`, h.frammenti, isMaster())}
     ${isMaster() ? ctl('cuori_max', `${ic('cuore_max')} Cuori massimi`, h.cuori_max) + ctl('energie_max', `${ic('energia_max')} Energie massime`, h.energie_max) : ''}
-    <h3 style="margin-top:14px">Borsa ${h.borsa_grande ? 'grande' : 'piccola'} (${usati}/${slot})</h3>
-    <div>${h.bombe ? `<span class="chip">${ic('bomba')} Sacca di bombe (${h.bombe})</span>` : ''}${h.oggetti.map((o, i) => `<span class="chip ${modificabile ? 'x' : ''}" ${modificabile ? `data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere"` : ''}>${esc(o)}${modificabile ? ' ✕' : ''}</span>`).join('') || (h.bombe ? '' : '<span class="muted small">vuota</span>')}</div>
+    <h3 class="titoletto">${ic('borsa')} Borsa ${h.borsa_grande ? 'grande' : 'piccola'} <span class="small muted">${usati}/${slot}</span></h3>
+    <div class="borsa">${h.bombe ? `<div class="slot">${ic('bomba')}<span>Bombe (${h.bombe})</span></div>` : ''}${h.oggetti.map(casella).join('')}${'<div class="slot libero"></div>'.repeat(Math.max(0, slot - usati))}</div>
     ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
-    <h3 style="margin-top:14px">${ic('scintilla')} Album delle curiosità <span class="small muted">${(h.curiosita || []).length}/16</span></h3>
+    <h3 class="titoletto">${ic('scintilla')} Album delle curiosità <span class="small muted">${(h.curiosita || []).length}/16</span></h3>
     <div>${(h.curiosita || []).map((o, i) => `<span class="chip curiosita ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-curiosita" data-h="${h.id}" data-i="${i}"` : ''}>${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">Ancora vuoto: i minigiochi a volte nascondono qualcosa di raro.</span>'}</div>
     ${boxCollezionista(h, modificabile)}
-    <h3 style="margin-top:14px">Segni e indizi</h3>
+    <h3 class="titoletto">${ic('pergamena')} Segni e indizi</h3>
     <div>${h.segni.map((o, i) => `<span class="chip segno ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-segno" data-h="${h.id}" data-i="${i}"` : ''}>✎ ${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">nessuno</span>'}</div>
     ${isMaster() ? `<form class="row" data-form="aggiungi-segno" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Nuovo segno (debito, alleato, indizio…)" class="grow" maxlength="80"><button class="mini" type="submit">+</button></form>
       <div class="row" style="margin-top:10px"><label class="row small" style="margin:0"><input type="checkbox" style="width:auto" data-act-change="borsa" data-h="${h.id}" ${h.borsa_grande ? 'checked' : ''}> Borsa grande (8 slot)</label></div>` : ''}
@@ -771,11 +794,11 @@ function boxBestia(eroe) {
   const stato = b.stato === 'sconfitta' ? `<div class="verdetto successo">Abbattuta! Colpo finale di ${nome(b.finale)}.</div><p class="small">Bottino: +5 gemme e +1 chiave a tutti, +5 gemme in più a ${nome(b.finale)}.</p>`
     : !viva ? `<div class="verdetto fallimento">${esc(b.nome)} è fuggita.</div>` : '';
   const attacca = viva && eroe && !mio ? `<div class="stack">${Object.entries(ATTACCHI).map(([k, d]) => `<button class="opzione" data-act="attacca" data-attr="${k}">
-      <span><b>${D.ATTRIBUTI[k].nome}</b> · ${Math.max(1, eroe[k])} ${ic('dado')}</span><span class="small">${d}</span></button>`).join('')}</div>` : '';
+      <span>${ic(ICONE_ATTRIBUTI[k])} <b>${D.ATTRIBUTI[k].nome}</b> · ${Math.max(1, eroe[k])} ${ic('dado')}</span><span class="small">${d}</span></button>`).join('')}</div>` : '';
   const fatto = mio ? `<div class="dadi ${S.atterra === 'bestia' ? 'attesa' : ''}">${mio.dadi.map((v) => dado(v)).join('')}</div>
     <div class="verdetto">${mio.danno} ${mio.danno === 1 ? 'danno' : 'danni'} con ${D.ATTRIBUTI[mio.attributo].nome}</div><p class="small muted">Torna domani per il prossimo attacco.</p>` : '';
   return `<div class="box pergamena bestia"><h2 style="margin-top:0">${ic('fiamma')} ${esc(b.nome)}</h2>
-    <div class="ritratto-box ${b.stato === 'sconfitta' ? 'abbattuta' : !viva ? 'fuggita' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome, b.id)}</div>
+    <div class="ritratto-box arena ${paesaggio(terrenoGruppo(), undefined, 116, 78)} ${b.stato === 'sconfitta' ? 'abbattuta' : !viva ? 'fuggita' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome, b.id)}</div>
     <div class="vita" role="meter" aria-label="Punti vita" aria-valuemin="0" aria-valuemax="${b.pv_max}" aria-valuenow="${b.pv}"><i style="width:${Math.round(100 * b.pv / b.pv_max)}%"></i></div>
     <p class="small">${b.pv}/${b.pv_max} punti vita${viva ? ` · fugge dopo il ${fineBestia(b).split('-').reverse().slice(0, 2).join('/')}` : ''}</p>
     ${stato}
@@ -1100,16 +1123,16 @@ function tabDadi(eroe) {
     <p class="small muted">Tira tanti d4 quanto l'attributo, conta il più alto. 1–2 fallisci, 3 riesci con un costo, 4 riesci.</p>
     <div class="row" style="justify-content:center;margin:10px 0">
       <button class="icona secondario" data-act="dado-mod" data-d="-1">−1D</button>
-      <span class="pixel" style="font-size:10px">${m > 0 ? '+' : ''}${m}D</span>
+      <span class="pixel modificatore">${m > 0 ? '+' : ''}${m}D</span>
       <button class="icona secondario" data-act="dado-mod" data-d="1">+1D</button>
     </div>
-    <div class="attributi">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<button data-act="tira" data-attr="${k}">${a.nome}<br>${Math.max(eroe[k] + m, 0)}D</button>`).join('')}</div>
-    <div id="esito-dadi">${u ? htmlDadi(u) + htmlVerdetto(u) : ''}</div>
+    <div class="attributi">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<button data-act="tira" data-attr="${k}">${ic(ICONE_ATTRIBUTI[k])}<br>${a.nome}<br>${Math.max(eroe[k] + m, 0)}D</button>`).join('')}</div>
+    <div id="esito-dadi" class="vassoio">${u ? htmlDadi(u) + htmlVerdetto(u) : `<p class="invito">Scegli un attributo e tira i dadi</p>`}</div>
   </div>
   <div class="box">
     <h2 style="margin-top:0">Altri tiri</h2>
     <div class="row"><button class="secondario" data-act="tira-dd">Tira DD (11–44)</button><button class="secondario" data-act="tira-1d">Tira 1D</button></div>
-    <div id="esito-altro"></div>
+    <div id="esito-altro" class="vassoio"></div>
   </div>`;
 }
 
@@ -1316,7 +1339,7 @@ function bannerNotifiche() {
 
 function tabOpzioni() {
   const perm = 'Notification' in window ? Notification.permission : 'non supportate';
-  const statoN = { granted: 'attive ✅', denied: 'bloccate ❌ (sbloccale dalle impostazioni del browser)', default: 'non ancora attivate' }[perm] || perm;
+  const statoN = { granted: `attive ${ic('spunta')}`, denied: `bloccate ${ic('croce')} (sbloccale dalle impostazioni del browser)`, default: 'non ancora attivate' }[perm] || perm;
   return `
   ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Codice campagna</h2>
     <div class="codice">${esc(S.c.join_code)}</div>
@@ -1325,7 +1348,7 @@ function tabOpzioni() {
   <div class="box"><h2 style="margin-top:0">Aspetto dei dadi</h2>
     <div class="skin-dadi">${Object.entries(SKIN).map(([k, s]) => `<button class="secondario ${k === skinDadi() ? 'scelta' : ''}" data-act="skin-dadi" data-skin="${k}" aria-pressed="${k === skinDadi()}">${dado(4, 'neutro', k)}<span>${s.nome}</span></button>`).join('')}</div>
     <button class="full" data-act="tira-dd">Prova il lancio</button>
-    <div id="esito-altro"></div>
+    <div id="esito-altro" class="vassoio"></div>
     <p class="small muted">La scelta vale per tutti i tuoi tiri su questo dispositivo. Il dado che conta resta sempre d'oro.</p></div>
   <div class="box"><h2 style="margin-top:0">Notifiche</h2>
     <p>Stato: <b>${statoN}</b></p>
