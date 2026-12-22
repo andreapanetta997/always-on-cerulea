@@ -457,8 +457,9 @@ const oggettoEffetti = (lista) => {
 // attesa: il risultato resta nascosto finché atterra() non ci posa sopra i dadi in volo (dadi.js)
 function htmlDadi(t, attesa = false) {
   if (!t) return '';
-  const top = t.dadi.indexOf(t.risultato);
-  return `<div class="dadi ${attesa ? 'attesa' : ''}">${t.dadi.map((v, i) => dado(v, i === top ? 'top' : 'scarto')).join('')}</div>`;
+  // conta il primo dado col risultato; se il risultato è 4 contano (e fanno critico) tutti i 4
+  const top = t.dadi.indexOf(t.risultato), conta = (v, i) => i === top || (v === 4 && t.risultato === 4);
+  return `<div class="dadi ${attesa ? 'attesa' : ''}">${t.dadi.map((v, i) => dado(v, conta(v, i) ? 'top' : 'scarto')).join('')}</div>`;
 }
 const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
 function htmlVerdetto(t) {
@@ -941,7 +942,7 @@ function tabDungeon(eroe) {
   return `${testa}
   <div class="box pergamena"><div class="row spread"><h3 style="margin:0">Mappa</h3>${aperto ? `<span class="chip">mosse rimaste oggi: ${mosseRimaste(eroe)}/${G.MOSSE_AL_GIORNO}</span>` : ''}</div>
     ${mappaDungeon(v, io.stanza)}</div>
-  ${u ? `<div class="box pergamena dungeon-esito">${u.dadi?.length ? `<div class="dadi ${S.atterra === 'dungeon' ? 'attesa' : ''}">${u.dadi.map((x, i) => dado(x, i === u.dadi.indexOf(u.risultato) ? 'top' : 'scarto')).join('')}</div>` : ''}<p>${esc(u.testo)}</p></div>` : ''}
+  ${u ? `<div class="box pergamena dungeon-esito">${u.dadi?.length ? `<div class="dadi ${S.atterra === 'dungeon' ? 'attesa' : ''}">${u.dadi.map((x, i) => dado(x, i === u.dadi.indexOf(u.risultato) || (x === 4 && u.risultato === 4) ? 'top' : 'scarto')).join('')}</div>` : ''}<p>${esc(u.testo)}</p></div>` : ''}
   <div class="box pergamena dstanza-box"><h2 style="margin-top:0">${esc(s.nome)}</h2>
     ${I.stanzaIllustrata({ nome: dg.nome, ...v }, io.stanza, opzioniMappa(io.stanza))}
     ${s.buio ? '<p class="small"><b>È buio:</b> −1 dado a ogni tiro finché qualcuno non fa luce.</p>' : ''}
