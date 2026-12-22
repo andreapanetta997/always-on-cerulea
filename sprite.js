@@ -131,7 +131,7 @@ const ICONE = {
   chiave: [['.KKK.....', 'KYWYKKKKK', 'KY.YYYYYK', 'KYYYKYKYK', '.KKK.K.K.'], { Y: '#ffcf4a', W: '#fff0b0' }],
   mela: [['...Kg..', '..KgK..', '.KRKRK.', 'KRWRRRK', 'KRRRRRK', 'KRRRRrK', '.KRrrK.', '..KKK..'], { g: '#4fae4a', R: '#e84048', r: '#a8323a', W: '#ffd0d0' }],
   carne: [['..w...w..', '...w.w...', '.KKKKKKK.', 'KMCMgMCMK', 'KBBBBBBBK', '.KBBBbBK.', '..KBbbK..', '...KKK...'], { w: '#c8cce0', M: '#c0703a', C: '#ff8a3a', g: '#4fae4a', B: '#b07a40', b: '#7a4a22' }],
-  dado: [['...K...', '..KWK..', '..KWK..', '.KWWWK.', '.KWKWK.', 'KWWWWWK', 'KKKKKKK'], { W: '#f4ead2' }],
+  dado: [['.....KK.....', '....KLBK....', '....KLBbK...', '...KLBLBbK..', '...KLBBLbbK.', '..KLBWBBLbK.', '..KLWWBBLbbK', '.KLBBWBBBLbK', '.KLBBWBBBLbK', 'KLBBWWWBBBLK', 'KLLLLLLLLLLK', '.KKKKKKKKKK.'], { L: '#d8f0ff', B: '#5fb4ff', b: '#1a549c', W: '#fffbe8' }],
   fiamma: [['...K...', '..KRK..', '.KRRK..', '.KROYK.', 'KROYYRK', 'KRYYYRK', '.KRYRK.', '..KKK..'], { R: '#e84048', O: '#ff8a3a', Y: '#ffcf4a' }],
   frammento: [['....K....', '...KWK...', '...KYK...', '..KWYOK..', '..KYYOK..', '.KYYYOOK.', '.KYYOOOK.', 'KKKKKKKKK'], { Y: '#ffcf4a', O: '#c8901a', W: '#fff6c8' }],
   cuore: [['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { R: '#e84048', W: '#ffd0d0' }],
