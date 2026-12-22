@@ -143,31 +143,26 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outli
 .box.pergamena .stato.in_attesa { color: #6e5200; }
 
 /* Dadi */
-.dadi { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0;
-  /* clip-path taglia bordo e ombra del triangolo: contorno e ombra li disegna il filtro sul contenitore */
-  filter: drop-shadow(2px 0 0 var(--contorno)) drop-shadow(-2px 0 0 var(--contorno)) drop-shadow(0 2px 0 var(--contorno)) drop-shadow(0 -2px 0 var(--contorno)) drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
-.d4 {
-  width: 60px; height: 52px; display: grid; place-items: center;
-  font-family: var(--pixel); font-size: 18px; color: var(--inchiostro);
-  background: var(--pergamena); clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: 16px;
-}
-.d4.top { background: var(--oro); }
-.d4.scarto { opacity: .4; }
-/* risultato: resta nascosto finché i dadi 3D non atterrano (atterra() passa da .attesa a .mostra) */
+.dadi { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+/* il dado è un'immagine disegnata da dadi.js */
+.d4 img { display: block; image-rendering: pixelated; }
+.d4.scarto { opacity: .5; }
+/* risultato: resta nascosto finché i dadi in volo non atterrano (atterra() passa da .attesa a .mostra) */
 .dadi.attesa, .dadi.attesa + .verdetto { visibility: hidden; }
 .dadi.mostra .d4.top { animation: brilla .45s; }
 .dadi.mostra .d4.scarto { animation: sbiadisci .35s both; }
 .dadi.mostra + .verdetto { animation: compare .35s cubic-bezier(.2, 1.5, .4, 1) .2s both; }
 @keyframes brilla { 50% { transform: scale(1.3); filter: brightness(1.3) } }
-@keyframes sbiadisci { from { opacity: 1 } to { opacity: .4 } }
+@keyframes sbiadisci { from { opacity: 1 } to { opacity: .5 } }
 @keyframes compare { 0% { transform: scale(.5); opacity: 0 } 100% { transform: none; opacity: 1 } }
-/* dado 3D in volo: un tetraedro, le facce le posiziona matrice() in app.js */
-.lancio { position: fixed; inset: 0; z-index: 45; pointer-events: none; filter: drop-shadow(2px 0 0 var(--contorno)) drop-shadow(-2px 0 0 var(--contorno)) drop-shadow(0 2px 0 var(--contorno)) drop-shadow(0 -2px 0 var(--contorno)) drop-shadow(4px 6px 0 rgba(0,0,0,.35)); }
-.dado3d { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
-.dado3d .faccia { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
+/* strato dei dadi in volo: una tela a bassa risoluzione, ingrandita a pixel netti */
+.lancio { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.lancio canvas { display: block; image-rendering: pixelated; }
 /* riduci movimento: spegne tutte le animazioni, anche minigiochi, toast e scorrimento */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 .verdetto { text-align: center; font-family: var(--pixel); font-size: 12px; margin: 8px 0; }
+.verdetto .small { font-size: 9px; }
+#esito-dadi, #esito-altro { scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom)); }
 .verdetto.fallimento { color: var(--cuore); }
 .verdetto.parziale { color: var(--oro); }
 .verdetto.successo { color: var(--energia); }
@@ -256,10 +251,8 @@ button.casella[class*="t-"]:hover { filter: brightness(1.15); }
 .buca { aspect-ratio: 1; display: grid; place-items: center; font-size: 18px; background: #c9a868; border: 2px solid #7a5a2a; box-shadow: inset 0 4px 0 rgba(0,0,0,.25); }
 .buca.presa { color: #1f8a4d; }
 .buca.persa { color: var(--rosso); background: #f0c0c0; }
-.d4.oste { background: #9a8aa0; }
-.dadi .d4.oste { margin-left: 10px; }
-.scena-oste .giri { position: absolute; left: 0; right: 0; bottom: 10%; display: flex; justify-content: center; gap: 26px; }
-.scena-oste .giri .dadi { margin: 0; }
+.scena-oste .giri { position: absolute; left: 0; right: 0; bottom: 10%; display: flex; justify-content: center; gap: 12px; }
+.scena-oste .giri .dadi { margin: 0; gap: 2px; flex-wrap: nowrap; }
 .bivacco .opzione { width: 100%; justify-content: flex-start; }
 .dadi.attesa ~ .mini-esito { visibility: hidden; }
 [hidden] { display: none !important; }
@@ -323,6 +316,8 @@ svg.ic { height: 1em; width: auto; vertical-align: -0.12em; }
 .scena-ghiaccio .buca { background: #eef6fc; box-shadow: inset 0 -4px 0 #a8c0d8, 0 3px 0 #a8c0d8; }
 .scena-ghiaccio .buca.presa, .scena-ghiaccio .buca.persa { background: #4a6a8a; box-shadow: inset 0 6px 0 #2a4058; }
 .scena-oste { height: 150px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='0' y='0' width='8' height='1' fill='%234a2e1a'/><rect x='5' y='1' width='1' height='3' fill='%234a2e1a'/><rect x='1' y='4' width='8' height='1' fill='%234a2e1a'/><rect x='2' y='5' width='1' height='3' fill='%234a2e1a'/></svg>") 0 0 / 32px, linear-gradient(transparent 0 62%, #5a3418 62% 66%, #8a5a2a 66% 100%), #6a4024; background-blend-mode: normal; }
+/* telefoni stretti: un giro per riga */
+@media (max-width: 399px) { .scena-oste:has(.dadi + .dadi) { height: 184px; } .scena-oste .giri { flex-direction: column; align-items: center; gap: 6px; bottom: 8px; } }
 .scena-oste .arredo { position: absolute; left: 50%; bottom: 18%; translate: -50% 0; font-size: 34px; display: flex; gap: 10px; align-items: flex-end; }
 .scena-bivacco { height: 150px; background: linear-gradient(#141c3a 0 55%, #1e2a2a 55% 60%, #2a3a2a 60% 100%); --suolo: 60%; }
 .scena-bivacco::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect x='1' y='5' width='1' height='2' fill='%232a4a2a'/><rect x='2' y='4' width='1' height='3' fill='%232a4a2a'/><rect x='5' y='1' width='1' height='2' fill='%232a4a2a'/></svg>") 0 0 / 24px; }

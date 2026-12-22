@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
 import * as G from './dungeon.js';
 import * as E from './editor.js';
+import { dado, lancio, atterra } from './dadi.js';
 import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
@@ -426,66 +427,11 @@ const oggettoEffetti = (lista) => {
 };
 
 // ---- Dadi ----
-// attesa: il risultato resta nascosto finché atterra() non ci posa sopra i dadi 3D
+// attesa: il risultato resta nascosto finché atterra() non ci posa sopra i dadi in volo (dadi.js)
 function htmlDadi(t, attesa = false) {
   if (!t) return '';
   const top = t.dadi.indexOf(t.risultato);
-  return `<div class="dadi ${attesa ? 'attesa' : ''}">${t.dadi.map((v, i) => `<div class="d4 ${i === top ? 'top' : 'scarto'}" style="--i:${i}">${v}</div>`).join('')}</div>`;
-}
-// Dado 3D: tetraedro regolare con una faccia verso chi guarda (y in giù, z verso lo schermo), centro nell'origine
-const LATO = 60, ALT = LATO * Math.sqrt(3) / 2, RAGGIO = LATO / (2 * Math.sqrt(6));
-const VERTICI = [[0, -2 * ALT / 3, RAGGIO], [-LATO / 2, ALT / 3, RAGGIO], [LATO / 2, ALT / 3, RAGGIO], [0, 0, -3 * RAGGIO]];
-const FACCE = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [3, 2, 1]];
-const TINTE = ['#f4ead2', '#d8caa8', '#c2b38e', '#e6d9b8'];
-// matrix3d che porta il triangolo della faccia (punta in alto) sui tre vertici, col lato visibile verso l'esterno
-function matrice([a, b, c]) {
-  const [A, B, C] = [a, b, c].map((k) => VERTICI[k]);
-  const meno = (u, v) => u.map((x, k) => x - v[k]), per = (u, f) => u.map((x) => x * f);
-  const ex = per(meno(C, B), 1 / LATO), ey = per(meno(per(B.map((x, k) => x + C[k]), 0.5), A), 1 / ALT);
-  const ez = [ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2], ex[0] * ey[1] - ex[1] * ey[0]];
-  const centro = [A, B, C].reduce((s, v) => s.map((x, k) => x + v[k] / 3), [0, 0, 0]);
-  if (ez.reduce((s, x, k) => s + x * centro[k], 0) < 0) return matrice([a, c, b]);
-  const T = meno(A, per(ex, LATO / 2));
-  return `matrix3d(${[...ex, 0, ...ey, 0, ...ez, 0, ...T, 1].map((x) => +x.toFixed(4)).join(',')})`;
-}
-const posa = (p) => `translate(${p.x}px, ${p.y}px) perspective(700px) rotateX(${p.rx}deg) rotateY(${p.ry}deg) rotateZ(${p.rz}deg)`;
-// Lancio: i dadi rimbalzano per tutto lo schermo in uno strato sopra la pagina, poi atterra() li porta ai loro posti
-const casuale = (x) => Math.random() * x;
-async function lancio(n, ms) {
-  const strato = document.createElement('div');
-  strato.className = 'lancio';
-  document.body.append(strato);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return strato;
-  for (let i = 0; i < (n > 0 ? n : 2); i++) {
-    const d = document.createElement('div');
-    d.className = 'dado3d';
-    d.innerHTML = FACCE.map((f, k) => `<div class="d4 faccia" style="transform:${matrice(f)};background:${TINTE[k]}">${d4()}</div>`).join('');
-    strato.append(d);
-    let r = { rx: 0, ry: 0, rz: 0 };
-    const passi = Array.from({ length: 6 }, () => (r = {
-      x: 40 + casuale(innerWidth - 80), y: 50 + casuale(innerHeight - 100),
-      rx: r.rx + 120 + casuale(240), ry: r.ry + 120 + casuale(240), rz: r.rz + casuale(180),
-    }));
-    d.fine = passi[5];
-    d.animate(passi.map((p) => ({ transform: posa(p) })), { duration: ms, easing: 'cubic-bezier(.2, .6, .3, 1)', fill: 'forwards' });
-  }
-  await sleep(ms);
-  return strato;
-}
-// Ogni dado vola al suo posto girando fino a mostrare di fronte la faccia col risultato, poi lascia il posto al dado piatto
-async function atterra(strato, dove) {
-  const gruppo = dove?.querySelector('.dadi.attesa'), finali = gruppo ? [...gruppo.children] : [];
-  const giro = (v) => Math.ceil(v / 360) * 360 + 360;
-  await Promise.all([...strato.children].map((d, i) => {
-    const f = finali[i], p = d.fine;
-    if (!f || !p) return null;
-    d.firstChild.textContent = f.textContent;
-    const b = f.getBoundingClientRect();
-    return d.animate([{ transform: posa(p) }, { transform: posa({ x: b.x + LATO / 2, y: b.y + 2 * ALT / 3, rx: giro(p.rx), ry: giro(p.ry), rz: giro(p.rz) }) }],
-      { duration: 700, delay: i * 90, easing: 'cubic-bezier(.3, 1.2, .5, 1)', fill: 'forwards' }).finished;
-  }));
-  strato.remove();
-  gruppo?.classList.replace('attesa', 'mostra');
+  return `<div class="dadi ${attesa ? 'attesa' : ''}">${t.dadi.map((v, i) => dado(v, i === top ? 'top' : 'scarto')).join('')}</div>`;
 }
 const VERDETTI = { fallimento: 'Fallimento', parziale: 'Riuscita, ma con un costo', successo: 'Riuscita!' };
 function htmlVerdetto(t) {
@@ -599,7 +545,7 @@ function boxMinigioco(eroe, prova = null) {
   } else if (g.tipo === 'oste') {
     const d = p?.dati;
     // un giro = un dado tuo e uno dell'oste; l'ultimo giro atterra dopo il lancio
-    const giri = d?.tu ? d.tu.map((v, i) => `<div class="dadi ${S.atterra === p.id && i === d.tu.length - 1 ? 'attesa' : ''}"><div class="d4 top">${v}</div><div class="d4 oste">${d.oste[i]}</div></div>`).join('') : '';
+    const giri = d?.tu ? d.tu.map((v, i) => `<div class="dadi ${S.atterra === p.id && i === d.tu.length - 1 ? 'attesa' : ''}">${dado(v)}${dado(d.oste[i], 'oste')}</div>`).join('') : '';
     corpo = !d?.tu ? `<div class="scena scena-oste"><span class="arredo">${ic('boccale')}${ic('dado')}${ic('boccale')}</span></div>${tasto(0, `${ic('dado')} Accetta la sfida`, 'full')}`
       : !finita ? `<div class="scena scena-oste"><div class="giri">${giri}</div></div>
         <p class="small">Primo giro: tu ${d.tu[0]}, l'oste ${d.oste[0]}. Ora decidi la posta dell'ultimo dado.</p>
@@ -817,7 +763,7 @@ function boxBestia(eroe) {
     : !viva ? `<div class="verdetto fallimento">${esc(b.nome)} è fuggita.</div>` : '';
   const attacca = viva && eroe && !mio ? `<div class="stack">${Object.entries(ATTACCHI).map(([k, d]) => `<button class="opzione" data-act="attacca" data-attr="${k}">
       <span><b>${D.ATTRIBUTI[k].nome}</b> · ${Math.max(1, eroe[k])} ${ic('dado')}</span><span class="small">${d}</span></button>`).join('')}</div>` : '';
-  const fatto = mio ? `<div class="dadi ${S.atterra === 'bestia' ? 'attesa' : ''}">${mio.dadi.map((v) => `<div class="d4 top">${v}</div>`).join('')}</div>
+  const fatto = mio ? `<div class="dadi ${S.atterra === 'bestia' ? 'attesa' : ''}">${mio.dadi.map((v) => dado(v)).join('')}</div>
     <div class="verdetto">${mio.danno} ${mio.danno === 1 ? 'danno' : 'danni'} con ${D.ATTRIBUTI[mio.attributo].nome}</div><p class="small muted">Torna domani per il prossimo attacco.</p>` : '';
   return `<div class="box pergamena bestia"><h2 style="margin-top:0">${ic('fiamma')} ${esc(b.nome)}</h2>
     <div class="ritratto-box ${b.stato === 'sconfitta' ? 'abbattuta' : !viva ? 'fuggita' : ''}" role="img" aria-label="${esc(b.nome)}">${ritrattoBestia(b.nome, b.id)}</div>
@@ -990,7 +936,7 @@ function tabDungeon(eroe) {
   return `${testa}
   <div class="box pergamena"><div class="row spread"><h3 style="margin:0">Mappa</h3>${aperto ? `<span class="chip">mosse rimaste oggi: ${mosseRimaste(eroe)}/${G.MOSSE_AL_GIORNO}</span>` : ''}</div>
     ${mappaDungeon(v, io.stanza)}</div>
-  ${u ? `<div class="box pergamena dungeon-esito">${u.dadi?.length ? `<div class="dadi ${S.atterra === 'dungeon' ? 'attesa' : ''}">${u.dadi.map((x, i) => `<div class="d4 ${i === u.dadi.indexOf(u.risultato) ? 'top' : 'scarto'}">${x}</div>`).join('')}</div>` : ''}<p>${esc(u.testo)}</p></div>` : ''}
+  ${u ? `<div class="box pergamena dungeon-esito">${u.dadi?.length ? `<div class="dadi ${S.atterra === 'dungeon' ? 'attesa' : ''}">${u.dadi.map((x, i) => dado(x, i === u.dadi.indexOf(u.risultato) ? 'top' : 'scarto')).join('')}</div>` : ''}<p>${esc(u.testo)}</p></div>` : ''}
   <div class="box pergamena dstanza-box"><h2 style="margin-top:0">${esc(s.nome)}</h2>
     ${s.buio ? '<p class="small"><b>È buio:</b> −1 dado a ogni tiro finché qualcuno non fa luce.</p>' : ''}
     <ul class="small punti">${s.punti.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
@@ -1181,10 +1127,22 @@ function tabDadi(eroe) {
   <div class="box">
     <h2 style="margin-top:0">Altri tiri</h2>
     <div class="row"><button class="secondario" data-act="tira-dd">Tira DD (11–44)</button><button class="secondario" data-act="tira-1d">Tira 1D</button></div>
-    <div id="esito-altro" class="verdetto" style="font-size:20px;margin-top:14px"></div>
+    <div id="esito-altro"></div>
   </div>`;
 }
 
+// i dadi in volo seguono il loro posto mentre la pagina scorre
+const mostraTiro = (box) => box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+// Tiri senza verdetto (DD e 1D): contano tutti i dadi
+async function tiroLibero(dadi, testo) {
+  if (document.querySelector('.lancio:not(.finito)')) return;
+  const box = document.getElementById('esito-altro');
+  box.innerHTML = '';
+  const strato = await lancio(dadi.length, 900);
+  box.innerHTML = `<div class="dadi attesa">${dadi.map((v) => dado(v)).join('')}</div><div class="verdetto">${testo}</div>`;
+  mostraTiro(box);
+  atterra(strato, box);
+}
 function tiroLocale(n) {
   const dadi = Array.from({ length: n > 0 ? n : 2 }, d4);
   const r = n > 0 ? Math.max(...dadi) : Math.min(...dadi);
@@ -1537,16 +1495,18 @@ const azioni = {
   'togli-segno': (el) => { const h = eroeDi(el.dataset.h); if (confirm(`Rimuovere il segno "${h.segni[+el.dataset.i]}"?`)) aggiornaEroe(h.id, { segni: h.segni.filter((_, i) => i !== +el.dataset.i) }); },
   'dado-mod': (el) => { S.dadi.mod = Math.max(-3, Math.min(3, S.dadi.mod + +el.dataset.d)); render(); },
   tira: async (el) => {
+    if (document.querySelector('.lancio:not(.finito)')) return; // un tiro alla volta
     const h = mioEroe(), k = el.dataset.attr, n = h[k] + S.dadi.mod;
     const box = document.getElementById('esito-dadi');
     box.innerHTML = '';
     const strato = await lancio(n, 1100);
     S.dadi.ultimo = { ...tiroLocale(n), attributo: k, n: Math.max(n, 0) };
     box.innerHTML = htmlDadi(S.dadi.ultimo, true) + htmlVerdetto(S.dadi.ultimo);
+    mostraTiro(box);
     atterra(strato, box);
   },
-  'tira-dd': () => { document.getElementById('esito-altro').textContent = `DD: ${D.tiraDD()}`; },
-  'tira-1d': () => { document.getElementById('esito-altro').textContent = `1D: ${d4()}`; },
+  'tira-dd': () => { const v = D.tiraDD(); return tiroLibero([Math.floor(v / 10), v % 10], `DD: ${v}`); },
+  'tira-1d': () => { const v = d4(); return tiroLibero([v], `1D: ${v}`); },
   'nuovo-evento': () => {
     const b = bozza.leggi();
     S.editor = b?.editor || { eroi: [], luogo: '', scenario: '', opzioni: [nuovaOpzione()], risposta_libera: true };
@@ -1618,7 +1578,7 @@ const azioni = {
     const chiamata = prova
       ? sb.rpc('prova_minigioco', { p_gioco: gioco, p_mossa: mossa, p_passi: S.prove[gioco]?.passi || 0, p_dati: S.prove[gioco]?.dati || {} })
       : sb.rpc('gioca_minigioco', { p_hero: h.id, p_gioco: gioco, p_casella: mossa });
-    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(2, 1100) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
+    const [{ data, error }, strato] = await Promise.all([chiamata, oste ? lancio(2, 1100, ['ceruleo', 'viola']) : sleep(MINIGIOCHI[gioco].tipo === 'rischio' ? 350 : 700)]);
     if (error) { strato?.remove(); errore(error); return render(); }
     if (pesca) {
       const preso = prova ? mossa === 1 : data.dati?.preso;

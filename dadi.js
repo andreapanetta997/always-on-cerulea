@@ -1,0 +1,271 @@
+// Dadi a quattro facce in pixel art: un piccolo motore 3D disegna il tetraedro a bassa risoluzione, un pixel alla volta.
+// Lo stesso disegno serve per i dadi in volo (lancio, atterra) e per quelli fermi nella pagina (dado).
+
+export const SCALA = 2;            // un pixel del disegno = 2 px dello schermo
+const LATO = 40;                   // spigolo del tetraedro, in pixel del disegno
+const CELLA = 56;                  // riquadro che contiene il dado in qualunque posizione
+const ALT = LATO * Math.sqrt(3) / 2, RAGGIO = LATO / (2 * Math.sqrt(6));
+// y in giù, z verso chi guarda; la faccia 0 guarda lo schermo con la punta in alto
+const VERTICI = [[0, -2 * ALT / 3, RAGGIO], [-LATO / 2, ALT / 3, RAGGIO], [LATO / 2, ALT / 3, RAGGIO], [0, 0, -3 * RAGGIO]];
+const FACCE = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [3, 2, 1]];
+const LUCE = [-0.5, -0.62, 0.6];
+const CONTORNO = [26, 20, 38];
+
+// Sette toni dal più scuro al più chiaro, poi colore e ombra della cifra
+const TINTE = {
+  ceruleo: ['#123a78', '#1a549c', '#2470bc', '#3490dc', '#5fb4ff', '#a4dcff', '#f0fbff', '#fffbe8', '#0e2a5c'],
+  oro: ['#8a4a12', '#b06a18', '#d8921e', '#f2b430', '#ffcf4a', '#ffe68a', '#fffbe0', '#3a1c10', '#ffe68a'],
+  viola: ['#3a2450', '#523670', '#6c4a8e', '#8862aa', '#a884c6', '#ccb0e2', '#f6ecff', '#fffbe8', '#2a1840'],
+};
+const RGB = Object.fromEntries(Object.entries(TINTE).map(([k, v]) => [k, v.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))]));
+
+const CIFRE = [
+  ['..###..', '.####..', '#####..', '..###..', '..###..', '..###..', '..###..', '#######', '#######'],
+  ['.#####.', '#######', '##...##', '....###', '...###.', '..###..', '.###...', '#######', '#######'],
+  ['######.', '#######', '....###', '..####.', '..####.', '....###', '....###', '#######', '######.'],
+  ['...####', '..#####', '.###.##', '###..##', '##...##', '#######', '#######', '.....##', '.....##'],
+];
+const inCifra = (v, x, y) => CIFRE[v - 1][y]?.[x] === '#';
+// Retino 4×4: sfuma tra due toni senza colori intermedi
+const RETINO = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((x) => (x + 0.5) / 16 - 0.5);
+
+// ---------- matrici 3×3 (righe) ----------
+const per = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+const trasposta = (A) => [0, 1, 2].map((i) => A.map((r) => r[i]));
+const applica = (A, v) => A.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+function ruota([x, y, z], a) {
+  const c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y], [t * x * y + s * z, t * y * y + c, t * y * z - s * x], [t * x * z - s * y, t * y * z + s * x, t * z * z + c]];
+}
+// asse e angolo di una rotazione (per girare in modo continuo fino alla posa finale)
+function asseAngolo(R) {
+  const a = Math.acos(Math.max(-1, Math.min(1, (R[0][0] + R[1][1] + R[2][2] - 1) / 2)));
+  const v = [R[2][1] - R[1][2], R[0][2] - R[2][0], R[1][0] - R[0][1]], n = Math.hypot(...v);
+  return n < 1e-4 ? [[0, 1, 0], a] : [v.map((x) => x / n), a];
+}
+// Posa del dado fermo: la faccia col risultato davanti, un fianco in ombra a destra
+const RIPOSO = per(ruota([1, 0, 0], -0.2), ruota([0, 1, 0], -0.6));
+
+/**
+ * Disegna un dado in un riquadro CELLA×CELLA di pixel RGBA.
+ * @param {number[][]} R rotazione 3×3
+ * @param {number[]} valori numeri sulle quattro facce (la prima è quella del risultato)
+ * @param {string} tinta chiave di TINTE
+ * @param {boolean} fermo cifra dritta e nitida sulla faccia davanti
+ */
+export function rasterizza(R, valori, tinta = 'ceruleo', fermo = false) {
+  const toni = RGB[tinta], px = new Uint8ClampedArray(CELLA * CELLA * 4), m = CELLA / 2;
+  const P = VERTICI.map((v) => applica(R, v));
+  const metti = (x, y, c) => { const i = (y * CELLA + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
+  const pieno = (x, y) => x >= 0 && y >= 0 && x < CELLA && y < CELLA && px[(y * CELLA + x) * 4 + 3] > 0;
+  FACCE.forEach((f, k) => {
+    const [A, B, C] = f.map((i) => P[i]);
+    const centro = [0, 1, 2].map((i) => (A[i] + B[i] + C[i]) / 3), n = centro.map((x) => x / RAGGIO);
+    if (n[2] <= 0.02) return;
+    const luce = Math.max(0, n[0] * LUCE[0] + n[1] * LUCE[1] + n[2] * LUCE[2]);
+    const area = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]);
+    const verso = Math.sign(area); // la cifra non deve mai apparire specchiata
+    const xs = [A[0], B[0], C[0]], ys = [A[1], B[1], C[1]];
+    for (let y = Math.floor(m + Math.min(...ys)); y <= m + Math.max(...ys); y++) {
+      for (let x = Math.floor(m + Math.min(...xs)); x <= m + Math.max(...xs); x++) {
+        const X = x + 0.5 - m, Y = y + 0.5 - m;
+        const b = ((X - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (Y - A[1])) / area;
+        const c = ((B[0] - A[0]) * (Y - A[1]) - (X - A[0]) * (B[1] - A[1])) / area;
+        const a = 1 - b - c;
+        if (a < 0 || b < 0 || c < 0) continue;
+        // coordinate sulla faccia, in pixel del disegno, dal centro
+        const u = (c - b) * LATO / 2 * -verso, v = (1 / 3 - a) * ALT, bordo = Math.min(a, b, c) * ALT;
+        let t = 0.7 + luce * 3.1 + (a - 0.4) * 1.5;
+        // cristallo: una faccetta interna più chiara, un riflesso obliquo e qualche venatura
+        if (bordo > 4) t += 0.5;
+        else if (bordo > 2.9) t -= 0.9; // solco inciso lungo il bordo
+        const riga = u * 0.8 + v;
+        if (bordo > 4 && ((riga > -13 && riga < -9.5) || (riga > -7.6 && riga < -6.4))) t += 1;
+        if (bordo > 4 && Math.abs(u * 0.55 - v + 10.5) < 0.7) t -= 0.7;
+        t += RETINO[(y & 3) * 4 + (x & 3)] * 0.9;
+        if (bordo < 1.5) t = luce > 0.45 ? 5.2 : luce > 0.15 ? 4 : 2.6; // spigolo smussato
+        metti(x, y, toni[Math.max(0, Math.min(6, Math.round(t)))]);
+        if (fermo) continue;
+        const cx = Math.floor(u + 3.5), cy = Math.floor(v + 4);
+        if (inCifra(valori[k], cx, cy)) metti(x, y, toni[7]);
+        else if (inCifra(valori[k], cx - 1, cy - 1)) metti(x, y, toni[8]);
+      }
+    }
+    if (fermo && k === 0) {
+      const ox = Math.round(m + centro[0] - 3.5), oy = Math.round(m + centro[1] - 3);
+      // brillio a croce sullo spigolo illuminato
+      const bx = Math.round(m + A[0] * 0.62 + B[0] * 0.38), by = Math.round(m + A[1] * 0.62 + B[1] * 0.38);
+      for (let i = -2; i <= 2; i++) { metti(bx + 1 + i, by, toni[6]); metti(bx + 1, by + i, toni[6]); }
+      for (const [d, colore] of [[1, toni[8]], [0, toni[7]]]) {
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 7; x++) if (inCifra(valori[0], x, y)) metti(ox + x + d, oy + y + d, colore);
+      }
+    }
+  });
+  // contorno scuro di un pixel attorno alla sagoma
+  const fuori = [];
+  for (let y = 0; y < CELLA; y++) for (let x = 0; x < CELLA; x++) {
+    if (!pieno(x, y) && (pieno(x - 1, y) || pieno(x + 1, y) || pieno(x, y - 1) || pieno(x, y + 1))) fuori.push([x, y]);
+  }
+  fuori.forEach(([x, y]) => metti(x, y, CONTORNO));
+  return px;
+}
+
+const altre = (v) => [v, ...[1, 2, 3, 4].filter((x) => x !== v)];
+// Ritaglio del dado fermo dentro la sua cella (più un pixel a destra e in basso per l'ombra)
+const TAGLIO = (() => {
+  const px = rasterizza(RIPOSO, [1, 2, 3, 4], 'ceruleo', true);
+  let x0 = CELLA, y0 = CELLA, x1 = 0, y1 = 0;
+  for (let i = 3; i < px.length; i += 4) if (px[i]) {
+    const x = ((i - 3) / 4) % CELLA, y = Math.floor((i - 3) / 4 / CELLA);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return { x: x0, y: y0, w: x1 - x0 + 3, h: y1 - y0 + 3 };
+})();
+
+const tela = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const immagini = {};
+function immagine(v, tinta) {
+  return (immagini[tinta + v] ??= (() => {
+    const cella = tela(CELLA, CELLA), t = tela(TAGLIO.w, TAGLIO.h), g = t.getContext('2d');
+    cella.getContext('2d').putImageData(new ImageData(rasterizza(RIPOSO, altre(v), tinta, true), CELLA, CELLA), 0, 0);
+    g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowOffsetX = g.shadowOffsetY = 2;
+    g.drawImage(cella, -TAGLIO.x, -TAGLIO.y);
+    return t.toDataURL();
+  })());
+}
+const TINTA_CLASSE = { top: 'oro', oste: 'viola' };
+
+/** Dado fermo da mettere nella pagina. Classi: top (quello che conta, dorato), scarto, oste, neutro. */
+export function dado(v, classe = 'top') {
+  return `<div class="d4 ${classe}"><img src="${immagine(v, TINTA_CLASSE[classe] || 'ceruleo')}" width="${TAGLIO.w * SCALA}" height="${TAGLIO.h * SCALA}" alt="${v}" decoding="sync" draggable="false"></div>`;
+}
+
+// ---------- lancio ----------
+const caso = (a, b) => a + Math.random() * (b - a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const GRAVITA = 900; // pixel del disegno al secondo²
+const SCINTILLE = ['#fffbe0', '#ffe68a', '#ffcf4a', '#ff8a3a'], POLVERE = ['#f0fbff', '#a4dcff', '#5fb4ff', '#8a90b8'];
+
+function spruzza(s, x, y, quante, colori, forza) {
+  for (let i = 0; i < quante; i++) {
+    const a = caso(0, Math.PI * 2), f = caso(0.35, 1) * forza;
+    s.schegge.push({ x, y, vx: Math.cos(a) * f, vy: Math.sin(a) * f * 0.7 - forza * 0.4, eta: 0, vita: caso(0.25, 0.6), colori, grande: Math.random() < 0.35 });
+  }
+}
+
+function muovi(s, d, dt) {
+  if (d.meta) return;
+  d.x += d.vx * dt; d.y += d.vy * dt;
+  d.vz -= GRAVITA * dt; d.z += d.vz * dt;
+  const M = 24;
+  if (d.x < M || d.x > s.w - M) { d.vx = Math.abs(d.vx) * (d.x < M ? 1 : -1); d.x = Math.max(M, Math.min(s.w - M, d.x)); }
+  if (d.y < M + 20 || (d.y > s.h - M && d.vy > 0)) { d.vy = Math.abs(d.vy) * (d.y < M + 20 ? 1 : -1) * 0.8; d.y = Math.max(M + 20, Math.min(s.h - M, d.y)); }
+  if (d.z <= 0) {
+    d.z = 0;
+    const colpo = -d.vz;
+    if (colpo > 90) spruzza(s, d.x, d.y + 14, Math.min(9, Math.round(colpo / 40)), POLVERE, 60);
+    // finché non arriva il risultato il dado continua a saltellare
+    d.vz = Math.max(colpo * 0.62, caso(90, 130));
+    d.vx *= 0.72; d.vy *= 0.72; d.giro = Math.max(5, d.giro * 0.75);
+    d.asse = asseCasuale();
+  }
+  d.R = per(ruota(d.asse, d.giro * dt), d.R);
+}
+function asseCasuale() {
+  const v = [caso(-1, 1), caso(-1, 1), caso(-0.5, 0.5)], n = Math.hypot(...v) || 1;
+  return v.map((x) => x / n);
+}
+
+function plana(s, d, ora) {
+  const m = d.meta, p = Math.max(0, Math.min(1, (ora - m.da) / m.ms));
+  if (m.el.isConnected) { // il posto può spostarsi mentre la pagina scorre
+    const b = m.el.getBoundingClientRect();
+    m.x = b.x / SCALA - TAGLIO.x + CELLA / 2; m.y = b.y / SCALA - TAGLIO.y + CELLA / 2;
+  }
+  const e = 1 - (1 - p) ** 3;
+  d.x = m.x0 + (m.x - m.x0) * e; d.y = m.y0 + (m.y - m.y0) * e;
+  d.z = m.z0 * (1 - p) + Math.sin(Math.PI * p) * 34;
+  d.fermo = p === 1;
+  d.R = d.fermo ? RIPOSO : per(ruota(m.asse, m.angolo * (1 - e)), RIPOSO);
+  if (d.fermo && !m.fatto) { m.fatto = true; spruzza(s, d.x, d.y + 14, 8, POLVERE, 55); m.arrivato(); }
+}
+
+function disegna(s) {
+  const { g } = s;
+  g.clearRect(0, 0, s.w, s.h);
+  for (const d of s.dadi) { // ombre a terra: si stringono quando il dado è in alto
+    const r = Math.max(7, 17 - d.z / 9), cx = Math.round(d.x), cy = Math.round(d.y + 15);
+    g.fillStyle = 'rgba(10,8,24,.4)';
+    if (!d.fermo) for (let y = -5; y <= 5; y++) {
+      const l = Math.round(r * Math.sqrt(1 - (y / 5.5) ** 2));
+      g.fillRect(cx - l, cy + y, l * 2, 1);
+    }
+  }
+  for (const d of [...s.dadi].sort((a, b) => a.y - b.y)) {
+    s.gc.putImageData(new ImageData(rasterizza(d.R, d.valori, d.tinta, d.fermo), CELLA, CELLA), 0, 0);
+    g.drawImage(s.cella, Math.round(d.x - CELLA / 2), Math.round(d.y - d.z - CELLA / 2));
+  }
+  for (const p of s.schegge) {
+    const q = p.eta / p.vita, x = Math.round(p.x), y = Math.round(p.y);
+    g.fillStyle = p.colori[Math.min(p.colori.length - 1, Math.floor(q * p.colori.length))];
+    if (p.grande && q < 0.6) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } else g.fillRect(x, y, 1, 1);
+  }
+}
+
+/**
+ * Lancia n dadi (due se n < 1) in uno strato sopra la pagina e aspetta ms.
+ * Restituisce lo strato: va passato ad atterra(), oppure tolto con remove() se il tiro fallisce.
+ */
+export async function lancio(n, ms, tinte = []) {
+  const strato = document.createElement('div');
+  strato.className = 'lancio';
+  document.body.append(strato);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return strato;
+  const w = Math.ceil(innerWidth / SCALA), h = Math.ceil(innerHeight / SCALA), cv = tela(w, h), cella = tela(CELLA, CELLA);
+  cv.style.width = w * SCALA + 'px'; cv.style.height = h * SCALA + 'px';
+  strato.append(cv);
+  const quanti = n > 0 ? n : 2;
+  const s = { w, h, g: cv.getContext('2d'), cella, gc: cella.getContext('2d'), schegge: [], dadi: [] };
+  for (let i = 0; i < quanti; i++) {
+    s.dadi.push({
+      x: w * (i + 0.5) / quanti, y: h + 30 + caso(0, 20), z: caso(10, 40),
+      vx: caso(-140, 140), vy: -caso(0.75, 1.25) * h, vz: caso(180, 300),
+      R: ruota(asseCasuale(), caso(0, 6)), asse: asseCasuale(), giro: caso(13, 19),
+      valori: altre(1 + Math.floor(caso(0, 4))), tinta: tinte[i] || 'ceruleo', fermo: false, meta: null,
+    });
+  }
+  strato.stato = s;
+  let prima = performance.now();
+  const passo = (ora) => {
+    if (!strato.isConnected) return;
+    const dt = Math.min(0.04, Math.max(0, ora - prima) / 1000);
+    prima = ora;
+    s.dadi.forEach((d) => (d.meta ? plana(s, d, ora) : muovi(s, d, dt)));
+    s.schegge.forEach((p) => { p.eta += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; });
+    s.schegge = s.schegge.filter((p) => p.eta < p.vita);
+    if (s.finito && !s.schegge.length) return strato.remove();
+    disegna(s);
+    requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+  await sleep(ms);
+  return strato;
+}
+
+/** Ogni dado vola al suo posto dentro `dove` girando fino a mostrare il risultato, poi lascia il posto al dado fermo. */
+export async function atterra(strato, dove) {
+  const gruppo = dove?.querySelector('.dadi.attesa'), finali = gruppo ? [...gruppo.children] : [], s = strato.stato;
+  if (s) {
+    s.dadi = s.dadi.slice(0, finali.length);
+    await Promise.all(s.dadi.map((d, i) => new Promise((arrivato) => {
+      const [asse, angolo] = asseAngolo(per(d.R, trasposta(RIPOSO)));
+      d.valori = altre(+finali[i].querySelector('img').alt);
+      d.meta = { el: finali[i], da: performance.now() + i * 90, ms: 650, x0: d.x, y0: d.y, z0: d.z, x: d.x, y: d.y, asse, angolo: angolo + Math.PI * 2, arrivato };
+    })));
+    // il dado che conta si accende; un 4 fa scintille
+    s.dadi.forEach((d, i) => { if (finali[i].classList.contains('top')) spruzza(s, d.x, d.y, d.valori[0] === 4 ? 34 : 8, SCINTILLE, d.valori[0] === 4 ? 130 : 70); });
+    s.dadi = []; s.finito = true;
+    strato.classList.add('finito'); // restano solo le scintille: si può già ritirare
+  } else strato.remove();
+  gruppo?.classList.replace('attesa', 'mostra');
+}
