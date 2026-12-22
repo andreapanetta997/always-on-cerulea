@@ -81,12 +81,12 @@ export const segnaposto = () => pixelArt(SEGNAPOSTO, { K, R: '#e84048', W: '#ffd
 export const energia = (piena) => ic('energia', !piena);
 
 // ---------- Sprite eroe: sprite/<stirpe>/<tipo>-<corporatura>.png ----------
-// Disegni di 56×64 pixel; la scala è intera (2 = i pixel dei paesaggi), altrimenti i quadretti vengono disuguali.
+// Disegni di 56×66 pixel; la scala è intera (2 = i pixel dei paesaggi), altrimenti i quadretti vengono disuguali.
 // shortcut: un'immagine per Tipo × Corporatura (6 per stirpe); acconciatura e colore non cambiano lo sprite finché non arrivano gli strati
 /** Immagine dell'eroe, ingrandita `scala` volte. */
 export function spriteEroe(h, scala = 2) {
   const a = { tipo: 1, corporatura: 1, ...h.aspetto };
-  return `<img class="sprite eroe" src="/sprite/${h.stirpe.toLowerCase()}/${a.tipo}-${a.corporatura}.png" alt="" width="${56 * scala}" height="${64 * scala}">`;
+  return `<img class="sprite eroe" src="/sprite/${h.stirpe.toLowerCase()}/${a.tipo}-${a.corporatura}.png" alt="" width="${56 * scala}" height="${66 * scala}">`;
 }
 
 // il nome scelto dal master decide il disegno; altrimenti uno fisso per quella bestia
