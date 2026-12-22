@@ -149,7 +149,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 
 /* Scheda eroe */
 .risorse { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.sprite { flex: none; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
+.sprite { flex: none; image-rendering: pixelated; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
 .sprite-anteprima { height: 240px; display: flex; justify-content: center; align-items: flex-end; margin: -8px -8px 10px; padding-bottom: 12px; }
 .stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 2px dashed rgba(138,144,184,.25); }
 .stat:last-child { border-bottom: none; }
@@ -434,10 +434,10 @@ button.opzione.vota.scelta { border-image-source: var(--b-oro); }
 .dcreatura img { height: 100% !important; filter: drop-shadow(0 2px 0 rgba(26, 20, 38, .45)); }
 .dcreatura b { font: 24px/1 var(--pixel); color: var(--cuore); }
 .dstanza.buia .dcreatura img { filter: brightness(.55) saturate(.7); }
-.deroe { z-index: 2; }
+.deroe.mio img { position: relative; z-index: 1; }
 .deroe img { height: 100% !important; width: auto; margin: 0; filter: drop-shadow(0 2px 0 rgba(26, 20, 38, .45)); }
 .pedina { font-style: normal; font-family: var(--pixel); font-size: 12px; width: 12px; height: 12px; line-height: 10px; text-align: center; background: var(--ceruleo); color: #fff; border: 1px solid var(--contorno);
-  position: absolute; right: -3px; bottom: -3px; }
+  position: absolute; z-index: 2; left: 50%; translate: -50%; bottom: -5px; } /* sotto i piedi, mai coperta dal vicino */
 .deroe.mio .pedina { background: var(--cuore); }
 .grande .pedina { font-size: 17px; width: 18px; height: 18px; line-height: 17px; }
 .dsfida { margin: 10px 0; border: 8px solid transparent; border-image: var(--c-campo) 40 fill / 8px; padding: 3px 5px; }
@@ -493,12 +493,14 @@ label.opzione input { margin: 0 6px 0 0; vertical-align: middle; }
 
 /* ---------- Paesaggi (paesaggi.js): 1 pixel del disegno = 2px, il centro resta sempre in vista ---------- */
 .paesaggio { background-size: 720px auto; background-position: center bottom; background-repeat: no-repeat; image-rendering: pixelated; }
-.veduta { position: relative; height: 176px; margin: -6px -14px 0; }
+.veduta { position: relative; overflow: clip; height: 176px; margin: -6px -14px 0; }
 /* sfuma nel cielo della pagina, così le schede sembrano appoggiate sul paesaggio */
 .veduta::after { content: ''; position: absolute; inset: auto 0 0; height: 40px; background: linear-gradient(transparent, #171c44); pointer-events: none; }
 .targa { position: absolute; left: 12px; top: 12px; z-index: 1; padding: 3px 10px 4px 7px; font-family: var(--pixel); font-size: 18px; line-height: 1.2; color: #fff; background: rgba(12, 15, 36, .72); box-shadow: 0 -2px 0 rgba(12, 15, 36, .72), 0 2px 0 rgba(12, 15, 36, .72); }
 .fila { position: absolute; left: 0; right: 0; bottom: 20px; display: flex; justify-content: center; align-items: flex-end; line-height: 0; z-index: 1; }
-.fila span { margin: 0 -7px; }
+.fila span { margin: 0 -14px; } /* i disegni hanno aria ai lati: si accavallano solo i bordi vuoti */
+.fila:has(span:nth-child(5)) span { margin: 0 -21px; }
+.fila:has(span:nth-child(6)) span { margin: 0 -28px; }
 .fila .mio { order: 0; z-index: 1; }
 .fila .sprite, .ritratto-eroe .sprite, .sprite-anteprima .sprite { filter: drop-shadow(0 2px 0 rgba(12, 15, 36, .4)); }
 .veduta.accesso { height: 340px; margin-top: 0; }
@@ -506,7 +508,7 @@ label.opzione input { margin: 0 6px 0 0; vertical-align: middle; }
 .accesso .logo .stemma { margin-bottom: 8px; }
 .accesso .logo big { font-size: 68px; letter-spacing: 1px; color: #fff; text-shadow: 0 3px 0 #2f86e0, 0 6px 0 #184f96, 0 9px 0 #0c0f24; }
 .motto { text-align: center; margin: 4px 0 0; color: #c4ccf4; }
-.campagna .striscia { position: relative; height: 124px; margin: -8px -8px 10px; overflow: hidden; }
+.campagna .striscia { position: relative; height: 140px; margin: -8px -8px 10px; overflow: hidden; }
 .campagna .fila { bottom: 8px; }
 .campagna h3 { font-size: 26px; }
 
@@ -555,4 +557,4 @@ h2 svg.ic, h3 svg.ic, .targa svg.ic { margin-right: 3px; }
 .fila span:nth-child(2) .sprite { animation-delay: -.7s; }
 .fila span:nth-child(3) .sprite { animation-delay: -1.2s; }
 .fila span:nth-child(4) .sprite { animation-delay: -.3s; }
-@keyframes respira { to { transform: scaleY(.975); } }
+@keyframes respira { to { transform: scaleY(.96875); } }

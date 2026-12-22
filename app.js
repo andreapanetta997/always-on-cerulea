@@ -264,9 +264,9 @@ function barra(titolo, indietro) {
 
 // ---- Vedute: il paesaggio della casella del gruppo, all'ora vera (paesaggi.js) ----
 const terrenoGruppo = (c = S.c) => (c?.posizione ? D.terrenoDi(c.posizione) : 'G');
-// gli eroi in fila sul paesaggio; il proprio sta davanti, un po' più grande
-const inFila = (eroi, mioId, alto = 84) => `<div class="fila">${[...eroi].sort((a, b) => (a.id === mioId) - (b.id === mioId))
-  .map((h) => `<span class="${h.id === mioId ? 'mio' : ''}">${spriteEroe(h, h.id === mioId ? alto * 1.12 : alto)}</span>`).join('')}</div>`;
+// gli eroi in fila sul paesaggio; il proprio sta davanti
+const inFila = (eroi, mioId) => `<div class="fila">${[...eroi].sort((a, b) => (a.id === mioId) - (b.id === mioId))
+  .map((h) => `<span class="${h.id === mioId ? 'mio' : ''}">${spriteEroe(h)}</span>`).join('')}</div>`;
 function vedutaCampagna() {
   const t = terrenoGruppo(), pos = S.c.posizione;
   return `<div class="veduta ${paesaggio(t, undefined, 88, 54)}">
@@ -297,7 +297,7 @@ function vistaHome() {
   const gioco = S.campagne.filter((c) => c.ruolo === 'giocatore');
   const card = (c) => `
     <div class="box click campagna" data-act="vai" data-to="#/c/${c.id}">
-      <div class="striscia ${paesaggio(terrenoGruppo(c), undefined, 62, 40)}">${c.eroe && SPRITE_EROI ? inFila([c.eroe], c.eroe.id, 78) : ''}</div>
+      <div class="striscia ${paesaggio(terrenoGruppo(c), undefined, 70, 47)}">${c.eroe && SPRITE_EROI ? inFila([c.eroe], c.eroe.id) : ''}</div>
       <div class="row spread">
         <h3 style="margin:0">${esc(c.name)}</h3>
         ${c.pendenti ? `<span class="stato risposto">${c.pendenti} ${c.ruolo === 'master' ? 'da risolvere' : c.pendenti === 1 ? 'nuova' : 'nuove'}</span>` : ''}
@@ -375,7 +375,7 @@ function anteprimaEroe() {
   document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
   if (SPRITE_EROI) {
     // cambia solo il src dell'immagine esistente: ricrearla la fa sparire per un attimo (lampeggio)
-    const box = document.getElementById('sprite-anteprima'), nuovo = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 200);
+    const box = document.getElementById('sprite-anteprima'), nuovo = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 3);
     const img = box.querySelector('img'), src = nuovo.match(/src="([^"]+)"/)[1];
     if (!img) box.innerHTML = nuovo; else if (img.getAttribute('src') !== src) img.src = src;
   }
@@ -665,7 +665,7 @@ function schedaEroe(h, modificabile) {
   const casella = (o, i) => (modificabile ? `<button class="slot" data-act="togli-oggetto" data-h="${h.id}" data-i="${i}" title="Tocca per rimuovere" aria-label="${esc(o)}, tocca per rimuovere">` : '<div class="slot">')
     + `${ic(iconaOggetto(o))}<span>${esc(o)}</span>${modificabile ? '<i aria-hidden="true">✕</i></button>' : '</div>'}`;
   return `<div class="box scheda">
-    <div class="ritratto-eroe ${paesaggio(terrenoGruppo(), undefined, 88, 54)}">${SPRITE_EROI ? spriteEroe(h, 148) : ''}
+    <div class="ritratto-eroe ${paesaggio(terrenoGruppo(), undefined, 88, 54)}">${SPRITE_EROI ? spriteEroe(h) : ''}
       <div class="nome-eroe"><h2>${esc(h.name)}</h2><span class="small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
     <div class="row spread barra-vita"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>${piuMeno('cuori', 'perdi cuore', 'recupera cuore')}</div>
     <div class="row spread barra-vita"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>${piuMeno('energie', 'spendi energia', 'recupera energia')}</div>

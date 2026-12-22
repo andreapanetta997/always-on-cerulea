@@ -466,7 +466,7 @@ function creature(s, boss) {
   }).join('');
 }
 function gruppo(eroi, mioId) {
-  const n = Math.min(eroi.length, 5), passo = n > 3 ? 40 / n : 12, x0 = 25 - (passo * (n - 1)) / 2 - 6;
+  const n = Math.min(eroi.length, 5), passo = n > 3 ? 40 / n : 12, x0 = 25 - (passo * (n - 1)) / 2 - 7.4;
   return eroi.slice(0, 5).map((h, i) => `<span class="deroe ${h.player_id === mioId ? 'mio' : ''}" style="${inUnita(x0 + i * passo, 27, 17)}" title="${esc(h.name)}">${spriteEroe(h)}<i class="pedina">${esc(h.name[0])}</i></span>`).join('');
 }
 
