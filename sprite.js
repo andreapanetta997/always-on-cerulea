@@ -80,13 +80,16 @@ export const ic = (nome, spenta = false) => {
 export const segnaposto = () => pixelArt(SEGNAPOSTO, { K, R: '#e84048', W: '#ffd0d0' }, 3, 'pix');
 export const energia = (piena) => ic('energia', !piena);
 
-// ---------- Sprite eroe: sprite/<stirpe>/<tipo>-<corporatura>.png ----------
-// Disegni di 56×66 pixel; la scala è intera (2 = i pixel dei paesaggi), altrimenti i quadretti vengono disuguali.
-// shortcut: un'immagine per Tipo × Corporatura (6 per stirpe); acconciatura e colore non cambiano lo sprite finché non arrivano gli strati
-/** Immagine dell'eroe, ingrandita `scala` volte. */
+// ---------- Sprite eroe: sprite/<stirpe>/<tipo>.png ----------
+// Un disegno per stirpe e tipo (1 = maschio, 2 = femmina), a definizione più alta dei paesaggi: il browser lo riduce in modo morbido.
+// shortcut: del Piantide maschio c'è ancora solo la versione 56×66 a pixel grandi, una per corporatura; tolta quella, si toglie anche PER_CORPORATURA
+const PER_CORPORATURA = ['Piantide-1'];
+/** true se per questa stirpe e questo tipo la corporatura cambia il disegno. */
+export const contaCorporatura = (stirpe, tipo) => PER_CORPORATURA.includes(`${stirpe}-${tipo}`);
+/** Immagine dell'eroe, 56×66 punti per `scala`. */
 export function spriteEroe(h, scala = 2) {
-  const a = { tipo: 1, corporatura: 1, ...h.aspetto };
-  return `<img class="sprite eroe" src="/sprite/${h.stirpe.toLowerCase()}/${a.tipo}-${a.corporatura}.png" alt="" width="${56 * scala}" height="${66 * scala}">`;
+  const a = { tipo: 1, corporatura: 1, ...h.aspetto }, vecchio = contaCorporatura(h.stirpe, a.tipo);
+  return `<img class="sprite eroe${vecchio ? '' : ' fine'}" src="/sprite/${h.stirpe.toLowerCase()}/${a.tipo}${vecchio ? `-${a.corporatura}` : ''}.png" alt="" width="${56 * scala}" height="${66 * scala}">`;
 }
 
 // il nome scelto dal master decide il disegno; altrimenti uno fisso per quella bestia

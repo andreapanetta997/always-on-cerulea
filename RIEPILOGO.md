@@ -96,7 +96,7 @@ Web app per giocare a *Heroes of Cerulea* con una variante: i dungeon si giocano
 | `data.js` | dati del manuale: stirpi, oggetti speciali, nomi, colori, luoghi, tabelle casuali, modelli di scenario |
 | `dadi.js` | dadi a quattro facce in pixel art: disegno 3D a bassa risoluzione, lancio, atterraggio, scintille; skin in `SKIN` (colori + trama), scelte da Altro e salvate nel telefono (`localStorage` `skin-dadi`) |
 | `stanze.js` | mappa illustrata dei dungeon: disegna ogni stanza in pixel art dalle parole della sua descrizione |
-| `sprite.js` | pixel art generata in codice: cuori, energie e sprite degli eroi |
+| `sprite.js` | pixel art generata in codice: cuori, energie; sceglie anche i disegni di eroi, bestie e mostri |
 | `icone.js` | icone 16×16 con luci e ombre, e l'icona adatta a ogni oggetto della borsa (`iconaOggetto`) |
 | `paesaggi.js` | paesaggi disegnati in codice: uno per terreno, con la luce dell'ora vera (alba 6–9, giorno 9–17, tramonto 17–20, notte 20–6, ora italiana); sfondo di accesso, home, avventure, bestia, scheda e minigiochi |
 | `style.css` | tema pixel; le cornici di riquadri e bottoni sono `border-image` definite in `:root` |
@@ -145,12 +145,11 @@ Si lavora sul branch `main`: ogni push viene pubblicato da Vercel in circa 30–
 A ogni pubblicazione si aggiorna la versione della cache in `sw.js` (ora `always-on-cerulea-v20`), così i telefoni scaricano i file nuovi.
 
 ### Sprite degli eroi
-Un'immagine per personaggio, 6 per stirpe: `sprite/<stirpe>/<tipo>-<corporatura>.png`.
-- Tipo 1 = maschi, Tipo 2 = femmine.
-- Corporatura 1–3 = esile, normale, robusto.
+Un'immagine per stirpe e sesso: `sprite/<stirpe>/<tipo>.png` (Tipo 1 = maschi, Tipo 2 = femmine), scelte da Andrea il 22/12 e disegnate con SpriteCook (AI).
+- Tela con le proporzioni 56×66, a definizione più alta dei paesaggi (336×396 o 448×528): `spriteEroe(h, scala)` la mostra a 56×66 punti per `scala` (2 nelle scene, 3 nella creazione dell'eroe) e il browser la riduce in modo morbido (`.sprite.fine`).
+- La corporatura non cambia il disegno e non si sceglie, tranne che per il **Piantide maschio**, ancora da rifare: usa i tre disegni precedenti `sprite/piantide/1-<corporatura>.png` (56×66). `PER_CORPORATURA` in `sprite.js` elenca queste eccezioni.
 
-Pixel art 56×66 (stile "slanciato", scelto il 22/12, con luci, posa di tre quarti, ombra a terra e dettagli dei materiali), con i pixel dei paesaggi e il contorno di icone e mostri. `spriteEroe(h, scala)` li ingrandisce di un numero intero: 2 nelle scene, 3 nella creazione dell'eroe.
-Per cambiarne uno basta sostituire il PNG con lo stesso nome, a 56×66 pixel. Li disegna `eroi.py` in `/mnt/project-files/sprite-eroi/sorgenti/`.
+Per cambiarne uno basta sostituire il PNG con lo stesso nome e le stesse proporzioni. Originali in `/mnt/project-files/sprite-eroi/spritecook/razze/`; la versione precedente, disegnata in codice, è nella PR #13.
 Acconciatura e Colore non si scelgono più. La colonna `aspetto` li tiene a 1, per compatibilità.
 
 ### Mappa e minigiochi del giorno

@@ -6,7 +6,7 @@ import * as I from './stanze.js';
 import { paesaggio } from './paesaggi.js';
 import { iconaOggetto } from './icone.js';
 import { dado, lancio, atterra, SKIN, skinDadi, scegliSkin } from './dadi.js';
-import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
+import { cuore, energia, segnaposto, spriteEroe, contaCorporatura, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
 
 // shortcut: sprite degli eroi nascosti finché non arrivano quelli definitivi, poi rimettere true
 const SPRITE_EROI = true;
@@ -352,7 +352,7 @@ function vistaCreaEroe(codice) {
     <div class="scelta-stirpe">${st.map((s, i) => `<label class="tasto-stirpe"><input type="radio" name="stirpe" value="${s}" ${i ? '' : 'checked'} data-act-change="anteprima-eroe">${s}</label>`).join('')}</div>
     <p class="small muted" id="desc-stirpe"></p>
     <label>Aspetto</label>
-    ${tasti('tipo', 'Tipo', 1, 2)}${tasti('corporatura', 'Corporatura', 1, 3)}
+    ${tasti('tipo', 'Tipo', 1, 2)}<div id="scelta-corporatura">${tasti('corporatura', 'Corporatura', 1, 3)}</div>
     <label>Distribuisci 3, 2 e 1 tra gli attributi</label>
     ${Object.entries(D.ATTRIBUTI).map(([k, a], i) => tasti(k, a.nome, 3 - i, 3, 'valore-attributo')).join('')}
     <p class="small" id="anteprima-attributi"></p>
@@ -373,11 +373,12 @@ function anteprimaEroe() {
   const v = (k) => +f[k].value + (s.mod[k] || 0);
   const somma = [+f.forza.value, +f.coraggio.value, +f.intuito.value].sort().join();
   document.getElementById('desc-stirpe').textContent = `Arma: ${s.arma}. Speciale: ${s.speciale}`;
+  document.getElementById('scelta-corporatura').hidden = !contaCorporatura(f.stirpe.value, f.tipo.value);
   if (SPRITE_EROI) {
     // cambia solo il src dell'immagine esistente: ricrearla la fa sparire per un attimo (lampeggio)
     const box = document.getElementById('sprite-anteprima'), nuovo = spriteEroe({ stirpe: f.stirpe.value, aspetto: aspettoDa(f) }, 3);
     const img = box.querySelector('img'), src = nuovo.match(/src="([^"]+)"/)[1];
-    if (!img) box.innerHTML = nuovo; else if (img.getAttribute('src') !== src) img.src = src;
+    if (!img) box.innerHTML = nuovo; else if (img.getAttribute('src') !== src) { img.src = src; img.classList.toggle('fine', nuovo.includes(' fine"')); }
   }
   document.getElementById('anteprima-attributi').innerHTML = somma !== '1,2,3'
     ? '<span class="chip neg">Usa ogni valore (3, 2, 1) una sola volta</span>'
