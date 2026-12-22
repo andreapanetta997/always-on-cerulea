@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import * as D from './data.js';
 import * as G from './dungeon.js';
 import * as E from './editor.js';
+import * as I from './stanze.js';
 import { dado, lancio, atterra, SKIN, skinDadi, scegliSkin } from './dadi.js';
 import { cuore, energia, segnaposto, spriteEroe, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
 
@@ -240,8 +241,16 @@ function render() {
   if (!S.user) return (app.innerHTML = vistaAuth());
   const [, sez, arg] = (location.hash || '#/').split('/');
   if (sez === 'eroe') { app.innerHTML = vistaCreaEroe(decodeURIComponent(arg || '')); return anteprimaEroe(); }
-  if (sez === 'c' && S.c) { if (isMaster()) bozza.salva(); return (app.innerHTML = vistaCampagna()); }
+  if (sez === 'c' && S.c) { if (isMaster()) bozza.salva(); app.innerHTML = vistaCampagna(); return centraMappa(); }
   app.innerHTML = vistaHome();
+}
+
+// le mappe più larghe dello schermo si scorrono: si parte dalla stanza dell'eroe (o dal centro)
+function centraMappa() {
+  document.querySelectorAll('.dscorri').forEach((d) => {
+    const q = d.querySelector('.dstanza.qui');
+    d.scrollLeft = (q ? q.offsetLeft + q.offsetWidth / 2 : d.scrollWidth / 2) - d.clientWidth / 2;
+  });
 }
 
 function barra(titolo, indietro) {
@@ -813,38 +822,10 @@ function inDungeon(eroe) {
 const mosseRimaste = (eroe) => (dungeonAperto() && eroe ? Math.max(0, G.MOSSE_AL_GIORNO - inDungeon(eroe).mosse) : 0);
 
 // la vista completa per il master: tutte le stanze, anche quelle nascoste
-function vistaMaster() {
-  const seg = S.segretiDungeon, d = seg?.def;
-  if (!d) return null;
-  const stanze = Object.fromEntries(Object.entries(d.stanze).map(([k, s]) => [k, { nome: s.nome, x: s.x, y: s.y, scoperta: seg.stato.scoperte.includes(k) }]));
-  const porte = d.porte.map((p, i) => ({ ...p, i, aperta: seg.stato.porte[i].aperta, nascosta: !seg.stato.porte[i].scoperta }));
-  return { stanze, porte, ombre: {}, boss: d.boss ? { ...d.boss, max: d.boss.cuori, cuori: seg.stato.boss.cuori } : null };
-}
-
-// mappa a griglia: stanze come caselle, porte come trattini tra una casella e l'altra
-function mappaDungeon(v, qui) {
-  const tutte = { ...v.ombre, ...v.stanze };
-  const xs = Object.values(tutte).map((s) => s.x), ys = Object.values(tutte).map((s) => s.y);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1;
-  const pos = (s) => `left:calc(${s.x - x0} * var(--passo));top:calc(${s.y - y0} * var(--passo))`;
-  const chi = (k) => S.eroi.filter((x) => inDungeon(x).stanza === k);
-  const stanze = Object.entries(v.stanze).map(([k, s]) => {
-    const icone = [s.sfida?.tipo === 'boss' || (isMaster() && v.boss && S.segretiDungeon?.def.stanze[k]?.sfida?.tipo === 'boss') ? ic('fiamma') : '',
-      s.forziere === 'chiuso' ? ic('scrigno') : '', s.sfida && !s.libera && s.sfida.tipo !== 'boss' ? (s.sfida.tipo === 'mostri' ? ic('croce') : ic('scintilla')) : ''].join('');
-    const eroi = chi(k).map((x) => `<i class="pedina ${x.player_id === S.user?.id ? 'mia' : ''}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('');
-    return `<div class="dstanza ${k === qui ? 'qui' : ''} ${s.buio ? 'buia' : ''} ${s.scoperta === false ? 'segreta' : ''}" style="${pos(s)}" title="${esc(s.nome)}" aria-label="${esc(s.nome)}${k === qui ? ', sei qui' : ''}">
-      <b>${k}</b><span class="dicone">${icone}</span><span class="pedine">${eroi}</span></div>`;
-  }).join('');
-  const ombre = Object.entries(v.ombre).map(([k, s]) => `<div class="dstanza ombra" style="${pos(s)}" aria-label="Stanza da scoprire">?</div>`).join('');
-  const porte = v.porte.map((p) => {
-    const a = tutte[p.a], b = tutte[p.b];
-    if (!a || !b) return '';
-    const vert = a.x === b.x, mx = (a.x + b.x) / 2 - x0, my = (a.y + b.y) / 2 - y0;
-    return `<i class="dporta ${vert ? 'v' : 'o'} ${p.aperta ? 'aperta' : p.tipo} ${p.nascosta ? 'nascosta' : ''}" style="left:calc(${mx} * var(--passo));top:calc(${my} * var(--passo))" title="${p.aperta ? 'Aperta' : DESCR_PORTA[p.tipo]}"></i>`;
-  }).join('');
-  return `<div class="dmappa" style="width:calc(${w} * var(--passo) - var(--spazio));height:calc(${h} * var(--passo) - var(--spazio))" role="img" aria-label="Mappa del dungeon">${porte}${ombre}${stanze}</div>`;
-}
-const DESCR_PORTA = { chiave: 'Chiusa a chiave', crepata: 'Muro crepato', sbarrata: 'Sbarrata', boss: 'Grande porta del boss', aperta: 'Aperta' };
+const vistaMaster = () => (S.segretiDungeon?.def ? { ...I.vistaDaDef(S.segretiDungeon.def, S.segretiDungeon.stato), nome: S.dungeon.nome } : null);
+// stanze.js disegna le stanze dal loro testo; qui si aggiunge chi c'è dentro
+const opzioniMappa = (qui) => ({ qui, eroi: (k) => S.eroi.filter((x) => inDungeon(x).stanza === k), mioId: S.user?.id });
+const mappaDungeon = (v, qui) => I.mappaIllustrata({ nome: S.dungeon.nome, ...v }, opzioniMappa(qui));
 
 const cuoricini = (n, max) => Array.from({ length: max }, (_, i) => `<span class="${i < n ? '' : 'vuoto'}">${ic('cuore')}</span>`).join('');
 function boxSfida(s, v) {
@@ -928,7 +909,7 @@ function tabDungeon(eroe) {
     const vm = vistaMaster();
     return `${testa}<div class="box pergamena"><h3 style="margin-top:0">Mappa completa</h3>
       ${vm ? mappaDungeon(vm, null) : ''}
-      <p class="small muted">Vedi tutte le stanze: quelle tratteggiate gli eroi non le hanno ancora scoperte, le porte tratteggiate sono nascoste.</p>
+      <p class="small muted">Vedi tutte le stanze: quelle velate gli eroi non le hanno ancora scoperte, le porte sbiadite sono nascoste.</p>
       ${S.eroi.map((x) => { const io = inDungeon(x); return `<p class="small"><b>${esc(x.name)}</b> · ${esc(S.segretiDungeon?.def.stanze[io.stanza]?.nome || io.stanza)} · ${io.mosse}/${G.MOSSE_AL_GIORNO} mosse oggi${io.svenuto ? ' · svenuto' : ''}</p>`; }).join('')}
       ${aperto ? '<button class="secondario full" data-act="chiudi-dungeon">Chiudi il dungeon ora</button>' : ''}</div>${diarioDungeon()}`;
   }
@@ -938,6 +919,7 @@ function tabDungeon(eroe) {
     ${mappaDungeon(v, io.stanza)}</div>
   ${u ? `<div class="box pergamena dungeon-esito">${u.dadi?.length ? `<div class="dadi ${S.atterra === 'dungeon' ? 'attesa' : ''}">${u.dadi.map((x, i) => dado(x, i === u.dadi.indexOf(u.risultato) ? 'top' : 'scarto')).join('')}</div>` : ''}<p>${esc(u.testo)}</p></div>` : ''}
   <div class="box pergamena dstanza-box"><h2 style="margin-top:0">${esc(s.nome)}</h2>
+    ${I.stanzaIllustrata({ nome: dg.nome, ...v }, io.stanza, opzioniMappa(io.stanza))}
     ${s.buio ? '<p class="small"><b>È buio:</b> −1 dado a ogni tiro finché qualcuno non fa luce.</p>' : ''}
     <ul class="small punti">${s.punti.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
     ${boxSfida(s, v)}
@@ -1420,7 +1402,7 @@ document.addEventListener('change', async (ev) => {
   if (S.ded && S.tab === 'editor' && el.closest('[data-ed],[data-act-ed]')) {
     const ridisegna = E.cambia(S.ded, el.closest('[data-ed],[data-act-ed]'));
     salvaEditorLocale();
-    if (ridisegna) render();
+    if (ridisegna) render(); else E.aggiornaDisegni(S.ded);
     return;
   }
   if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; bozza.salva(); render(); return; }
