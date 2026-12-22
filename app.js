@@ -687,7 +687,7 @@ function schedaEroe(h, modificabile) {
     <h3 class="titoletto">${ic('pergamena')} Segni e indizi</h3>
     <div>${h.segni.map((o, i) => `<span class="chip segno ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-segno" data-h="${h.id}" data-i="${i}"` : ''}>✎ ${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">nessuno</span>'}</div>
     ${isMaster() ? `<form class="row" data-form="aggiungi-segno" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Nuovo segno (debito, alleato, indizio…)" class="grow" maxlength="80"><button class="mini" type="submit">+</button></form>
-      <div class="row" style="margin-top:10px"><label class="row small" style="margin:0"><input type="checkbox" style="width:auto" data-act-change="borsa" data-h="${h.id}" ${h.borsa_grande ? 'checked' : ''}> Borsa grande (8 slot)</label></div>` : ''}
+      <div class="row" style="margin-top:10px"><label class="row small" style="margin:0"><input type="checkbox" data-act-change="borsa" data-h="${h.id}" ${h.borsa_grande ? 'checked' : ''}> Borsa grande (8 slot)</label></div>` : ''}
     ${modificabile ? `<div class="row" style="margin-top:12px">
       <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="spuntini" ${h.spuntini ? '' : 'disabled'}>Mangia spuntino</button>
       <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="pasti" ${h.pasti ? '' : 'disabled'}>Mangia pasto</button>
@@ -701,7 +701,7 @@ function boxCollezionista(h, modificabile) {
   if (S.c.collezionista === false) return '<p class="small muted">Con 5 curiosità diverse puoi chiedere al master una ricompensa speciale.</p>';
   if (n < 5 || isMaster() || !modificabile) return `<p class="small muted">Il collezionista dà un contenitore di cuori o di energie per 5 curiosità diverse${n < 5 ? ` (ne mancano ${5 - n})` : ''}.</p>`;
   return `<div class="box collezionista" style="margin-top:8px"><p class="small"><b>Il collezionista</b> ti dà un contenitore di cuori o di energie in cambio di 5 curiosità diverse${n > 5 ? '. Scegli quali consegnare:' : ': le consegni tutte.'}</p>
-    ${n > 5 ? `<div class="stack small">${h.curiosita.map((o) => `<label class="row" style="margin:0"><input type="checkbox" style="width:auto" data-curiosita value="${esc(o)}"> ${esc(o)}</label>`).join('')}</div>` : ''}
+    ${n > 5 ? `<div class="stack small">${h.curiosita.map((o) => `<label class="row" style="margin:0"><input type="checkbox" data-curiosita value="${esc(o)}"> ${esc(o)}</label>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:6px"><button class="mini grow" data-act="consegna-curiosita" data-premio="cuori">${ic('cuore_max')} Contenitore di cuori</button>
     <button class="mini grow" data-act="consegna-curiosita" data-premio="energie">${ic('energia_max')} Contenitore di energie</button></div></div>`;
 }
@@ -820,8 +820,8 @@ function boxTesoro(m) {
     ${t ? `<p>${t.trovato_da ? `Trovato da <b>${esc(chi || 'un eroe')}</b>: ` : `Nascosto in <b>${t.casella}</b>: `}${esc(t.descrizione)}${t.gemme ? ` (+${t.gemme} gemme)` : ''}.</p>` : ''}
     <p class="small muted">Lo trova il primo eroe che finisce il minigioco del giorno mentre il gruppo è su quella casella. Va nei suoi oggetti: poi tocca a te raccontare cosa sblocca.</p>
     <form data-form="tesoro" class="stack">
-      <div class="row"><input name="casella" placeholder="Casella (es. B7)" maxlength="3" required pattern="[A-Ha-h]([1-9]|1[0-6])" style="width:7em;text-transform:uppercase">
-      <input name="gemme" type="number" min="0" max="50" value="0" aria-label="Gemme in più" style="width:5em"> <span class="small">gemme</span></div>
+      <div class="row"><input name="casella" placeholder="Casella (es. B7)" maxlength="3" required pattern="[A-Ha-h]([1-9]|1[0-6])" style="width:8em;text-transform:uppercase">
+      <input name="gemme" type="number" min="0" max="50" value="0" aria-label="Gemme in più" style="width:4.3em"> <span class="small">gemme</span></div>
       <input name="descrizione" placeholder="Cosa trova (es. Mappa del faro)" maxlength="80" required aria-label="Cosa trova">
       <button type="submit">${t ? 'Nascondi un nuovo tesoro' : 'Nascondi il tesoro'}</button>
     </form>
@@ -1111,7 +1111,7 @@ function boxBottegaMaster() {
       <input name="giorni" type="number" min="1" max="7" value="3" aria-label="Giorni di apertura" style="width:4em"> <span class="small">giorni</span></div>
       <button type="submit">${aperta ? 'Riapri da oggi (nuovi tiri)' : 'Apri la bottega'}</button>
     </form>
-    <label class="row small" style="margin-top:12px"><input type="checkbox" style="width:auto" data-act-change="collezionista" ${S.c.collezionista !== false ? 'checked' : ''}> Collezionista di curiosità: 5 curiosità diverse valgono un contenitore di cuori o di energie</label>
+    <label class="row small" style="margin-top:12px"><input type="checkbox" data-act-change="collezionista" ${S.c.collezionista !== false ? 'checked' : ''}> Collezionista di curiosità: 5 curiosità diverse valgono un contenitore di cuori o di energie</label>
   </div>`;
 }
 
@@ -1227,7 +1227,7 @@ function editorEvento() {
     <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${[...new Set(D.MODELLI.map((m) => m.luogo || 'In viaggio'))].map((l) => `<optgroup label="${esc(l)}">${
       D.MODELLI.map((m, i) => (m.luogo || 'In viaggio') === l ? `<option value="${i}">${esc(m.titolo)}</option>` : '').join('')}</optgroup>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
     <label>A chi lo mandi?</label>
-    <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" style="width:auto" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('')}</div>
+    <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('')}</div>
     <p class="small muted">Se scegli più eroi, ognuno riceve la sua copia e risponde da solo.</p>
     <label for="f-luogo">Luogo</label>
     <input id="f-luogo" data-bind="editor.luogo" list="luoghi" value="${esc(E.luogo)}" placeholder="es. Boscombroso">
@@ -1253,7 +1253,7 @@ function editorEvento() {
       ${o.tipo === 'master' ? '<p class="small muted">Riceverai la scelta e deciderai tu l\'esito.</p>' : ''}
     </div>`).join('')}
     <button class="secondario full" data-act="aggiungi-opzione">+ Aggiungi scelta</button>
-    <label class="row" style="margin-top:14px"><input type="checkbox" style="width:auto" data-act-change="libera" ${E.risposta_libera ? 'checked' : ''}> Permetti anche una risposta libera (la risolvi tu)</label>
+    <label class="row" style="margin-top:14px"><input type="checkbox" data-act-change="libera" ${E.risposta_libera ? 'checked' : ''}> Permetti anche una risposta libera (la risolvi tu)</label>
     <p></p>
     <button class="full oro" data-act="invia-evento">Invia evento</button>
   </div>`;
@@ -1359,7 +1359,7 @@ function tabOpzioni() {
     <form class="row" data-form="profilo"><input name="nome" value="${esc(S.profile?.display_name)}" class="grow" maxlength="40"><button class="mini" type="submit">Salva</button></form>
     <p></p><button class="link" data-act="esci">Esci dall'account</button></div>
   ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Debug</h2>
-    <label class="row small"><input type="checkbox" style="width:auto" data-act-change="debug" ${S.c.debug ? 'checked' : ''}> Modalità debug ${S.c.debug ? '<b>accesa</b>' : 'spenta'}</label>
+    <label class="row small"><input type="checkbox" data-act-change="debug" ${S.c.debug ? 'checked' : ''}> Modalità debug ${S.c.debug ? '<b>accesa</b>' : 'spenta'}</label>
     <p class="small muted">Con il debug acceso i giocatori vedono in Avventure gli strumenti di prova: tutti i minigiochi senza premi né limite, l'apertura dei dungeon pronti, le mosse di nuovo, strade e bestie di prova. Agiscono sui dati veri della campagna, senza notifiche.</p></div>` : ''}
   ${isMaster() ? `<div class="box"><h2 style="margin-top:0">Elimina campagna</h2>
     <p class="small">Cancella per sempre la campagna con tutti gli eroi, le avventure e il diario. Non si può annullare.</p>
