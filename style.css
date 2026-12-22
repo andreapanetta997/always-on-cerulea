@@ -147,6 +147,9 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--oro); outli
 /* il dado è un'immagine disegnata da dadi.js */
 .d4 img { display: block; image-rendering: pixelated; }
 .d4.scarto { opacity: .5; }
+.skin-dadi { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.skin-dadi button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; line-height: 1.5; }
+.skin-dadi button.scelta { outline: 3px solid var(--oro); outline-offset: -3px; color: var(--oro); }
 /* risultato: resta nascosto finché i dadi in volo non atterrano (atterra() passa da .attesa a .mostra) */
 .dadi.attesa, .dadi.attesa + .verdetto { visibility: hidden; }
 .dadi.mostra .d4.top { animation: brilla .45s; }

@@ -1,5 +1,5 @@
 // Service worker: notifiche push + cache minima per l'avvio offline dell'interfaccia
-const CACHE = 'always-on-cerulea-v53';
+const CACHE = 'always-on-cerulea-v54';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/data.js', '/dadi.js', '/dungeon.js', '/editor.js', '/sprite.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
