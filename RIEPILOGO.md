@@ -55,7 +55,7 @@ Web app per giocare a *Heroes of Cerulea* con una variante: i dungeon si giocano
 | Backend | **Supabase**: Postgres + RLS, Auth, Realtime, Edge Function |
 | Notifiche | Web Push (VAPID) tramite la Edge Function `notifica` (Deno + `web-push`) |
 | Hosting | **Vercel**, file statici |
-| Stile | pixel art 8 bit, font *Press Start 2P* e *VT323* |
+| Stile | pixel art moderna: paesaggi illustrati, pannelli con angoli a gradini, font *Jersey 15* (titoli, bottoni) e *Handjet* (testo) |
 
 ### Supabase
 - **Progetto:** `heroes-of-cerulea` (id `haztqbqjxcajbwgvdhvg`), regione eu-central-1, piano gratuito.
@@ -97,7 +97,9 @@ Web app per giocare a *Heroes of Cerulea* con una variante: i dungeon si giocano
 | `dadi.js` | dadi a quattro facce in pixel art: disegno 3D a bassa risoluzione, lancio, atterraggio, scintille; skin in `SKIN` (colori + trama), scelte da Altro e salvate nel telefono (`localStorage` `skin-dadi`) |
 | `stanze.js` | mappa illustrata dei dungeon: disegna ogni stanza in pixel art dalle parole della sua descrizione |
 | `sprite.js` | pixel art generata in codice: cuori, energie e sprite degli eroi |
-| `style.css` | tema pixel |
+| `icone.js` | icone 16×16 con luci e ombre, e l'icona adatta a ogni oggetto della borsa (`iconaOggetto`) |
+| `paesaggi.js` | paesaggi disegnati in codice: uno per terreno, con la luce dell'ora vera (alba 6–9, giorno 9–17, tramonto 17–20, notte 20–6, ora italiana); sfondo di accesso, home, avventure, bestia, scheda e minigiochi |
+| `style.css` | tema pixel; le cornici di riquadri e bottoni sono `border-image` definite in `:root` |
 | `sw.js` | service worker: cache dell'app e ricezione delle notifiche push |
 | `manifest.webmanifest`, `icons/` | installazione come app |
 | `vercel.json` | impedisce la cache di `sw.js` |
