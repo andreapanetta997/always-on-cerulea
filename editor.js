@@ -3,6 +3,7 @@
 // Tutto lavora su ed.def, nello stesso formato che apri_dungeon riceve (vedi supabase/migrations/20261223_dungeon.sql).
 import * as G from './dungeon.js';
 import { ic, spriteMostro } from './sprite.js';
+import { mappaIllustrata, stanzaIllustrata, vistaDaDef } from './stanze.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ATTR = { forza: 'Forza', coraggio: 'Coraggio', intuito: 'Intuito' };
@@ -39,6 +40,13 @@ function griglia(ed) {
   }
   return `<div class="ed-griglia" style="--lato:${L}">${celle.join('')}</div>
     <p class="small muted">Tocca una casella vuota per aggiungere una stanza, lo spazio tra due stanze per cambiare la porta (muro → aperta → a chiave → muro crepato → sbarrata → porta del boss), una stanza per modificarla. ⌂ è l'ingresso.</p>`;
+}
+
+// dopo aver cambiato un testo si rifanno solo i disegni: ridisegnare tutto farebbe perdere il tocco sul tasto premuto
+export function aggiornaDisegni(ed) {
+  const v = vistaDaDef(ed.def), stanza = document.getElementById('ed-disegno'), mappa = document.querySelector('#ed-anteprima > div');
+  if (stanza && ed.sel) stanza.innerHTML = stanzaIllustrata(v, ed.sel);
+  if (mappa) mappa.innerHTML = mappaIllustrata(v);
 }
 
 // ---------- pannello della stanza scelta ----------
@@ -79,6 +87,8 @@ function pannelloStanza(ed) {
   }).join('');
   return `<div class="box pergamena ed-pannello">
     <div class="row spread"><h3 style="margin:0">Stanza ${k}</h3><button class="mini secondario" data-act="ed-chiudi" aria-label="Chiudi il pannello">Fatto</button></div>
+    <div id="ed-disegno">${stanzaIllustrata(vistaDaDef(d), k)}</div>
+    <p class="small muted">Il disegno nasce dalle parole della descrizione: prova con statue, bracieri, colonne, fossa, tappeto, libreria, fontana…</p>
     ${campo('Nome', `<input data-ed="${P}.nome" maxlength="40" value="${esc(s.nome)}">`)}
     ${campo('Cosa si vede (una riga per punto, massimo 6)', `<textarea data-ed="${P}.punti" data-tipo="righe" rows="3" maxlength="600">${esc((s.punti || []).join('\n'))}</textarea>`)}
     <div class="ed-riga">
@@ -124,6 +134,7 @@ export function vistaEditor(ed) {
     <p class="small muted">${Object.keys(d.stanze).length}/${G.MAX_STANZE} stanze${ed.id ? ' · nella tua libreria' : ' · non ancora salvato'}${ed.modificato ? ' · modifiche da salvare' : ''}</p>
   </div>
   <div class="box pergamena">${griglia(ed)}</div>
+  <details class="box pergamena" id="ed-anteprima" ${document.getElementById('ed-anteprima')?.open ? 'open' : ''}><summary class="small">Anteprima della mappa illustrata</summary><div>${mappaIllustrata(vistaDaDef(d))}</div></details>
   ${pannelloStanza(ed)}
   ${pannelloBoss(ed)}
   <div class="box pergamena">

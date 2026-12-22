@@ -392,26 +392,28 @@ button.opzione.vota.scelta { background: var(--oro); }
 .bottega .articolo s { opacity: .6; }
 
 /* ---------- Dungeon della settimana ---------- */
-.dmappa { --lato: 46px; --spazio: 14px; --passo: calc(var(--lato) + var(--spazio)); position: relative; margin: 10px auto 4px; max-width: 100%; }
-.dstanza { position: absolute; width: var(--lato); height: var(--lato); background: #cdbb8e; border: 3px solid var(--contorno);
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 1px; font-size: 16px; line-height: 1; color: var(--inchiostro); z-index: 1; }
-.dstanza b { font-family: var(--pixel); font-size: 9px; align-self: flex-start; }
-.dstanza.qui { background: #ffe7a0; box-shadow: 0 0 0 3px var(--oro); }
-.dstanza.buia { background: #5a5070; color: #e6dcff; }
-.dstanza.ombra { background: #3a3150; color: #8a80a8; justify-content: center; font-family: var(--pixel); font-size: 12px; border-style: dashed; }
-.dstanza.segreta { border-style: dashed; opacity: .7; }
-.dstanza .dicone { display: flex; gap: 1px; }
-.dstanza .pedine { display: flex; gap: 1px; flex-wrap: wrap; justify-content: center; }
-.pedina { font-style: normal; font-family: var(--pixel); font-size: 7px; width: 12px; height: 12px; line-height: 12px; text-align: center; background: var(--ceruleo); color: #fff; border: 1px solid var(--contorno); }
-.pedina.mia { background: var(--cuore); }
-.dporta { position: absolute; display: block; background: #cdbb8e; border: 2px solid var(--contorno); z-index: 0; }
-.dporta.o { width: calc(var(--spazio) + 8px); height: 14px; margin: calc(var(--lato) / 2 - 7px) 0 0 calc(var(--lato) / 2 - var(--spazio) / 2 - 4px); }
-.dporta.v { width: 14px; height: calc(var(--spazio) + 8px); margin: calc(var(--lato) / 2 - var(--spazio) / 2 - 4px) 0 0 calc(var(--lato) / 2 - 7px); }
-.dporta.chiave { background: var(--oro); z-index: 2; }
-.dporta.boss { background: var(--cuore); z-index: 2; }
-.dporta.crepata { background: #8a5a2a; z-index: 2; }
-.dporta.sbarrata { background: repeating-linear-gradient(90deg, #8a90b8 0 3px, var(--contorno) 3px 5px); z-index: 2; }
-.dporta.nascosta { border-style: dashed; opacity: .6; }
+/* le stanze sono disegnate da stanze.js; --u è la misura di un pixel del disegno */
+.dscorri { overflow-x: auto; margin: 10px -13px 4px; padding: 3px 0; text-align: center; }
+.dmappa { position: relative; display: inline-block; text-align: left; box-shadow: 0 0 0 2px var(--contorno); }
+.dmappa.grande { display: block; margin: 0 auto 10px; max-width: none; }
+.dfondo { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.dstanza { position: absolute; }
+.dstanza > b { position: absolute; left: 2px; top: 2px; z-index: 3; font-family: var(--pixel); font-weight: normal; font-size: 10px; line-height: 1; color: #fff;
+  text-shadow: 2px 0 var(--contorno), -2px 0 var(--contorno), 0 2px var(--contorno), 0 -2px var(--contorno), 1px 1px var(--contorno), -1px -1px var(--contorno), 1px -1px var(--contorno), -1px 1px var(--contorno); }
+.dstanza.qui { box-shadow: 0 0 0 3px var(--oro); z-index: 2; }
+.dstanza.ombra { display: flex; align-items: center; justify-content: center; font-family: var(--pixel); font-size: 18px; color: #8a80a8; }
+.dstanza.segreta { background: rgba(26, 20, 38, .5); }
+.dstanza.segreta .dcreatura { opacity: .6; }
+.dcreatura, .deroe { position: absolute; line-height: 0; }
+.dcreatura img { height: 100% !important; filter: drop-shadow(0 2px 0 rgba(26, 20, 38, .45)); }
+.dcreatura b { font: 14px/1 var(--pixel); color: var(--cuore); }
+.dstanza.buia .dcreatura img { filter: brightness(.55) saturate(.7); }
+.deroe { z-index: 2; }
+.deroe img { height: 100% !important; width: auto; margin: 0; filter: drop-shadow(0 2px 0 rgba(26, 20, 38, .45)); }
+.pedina { font-style: normal; font-family: var(--pixel); font-size: 7px; width: 12px; height: 12px; line-height: 11px; text-align: center; background: var(--ceruleo); color: #fff; border: 1px solid var(--contorno);
+  position: absolute; right: -3px; bottom: -3px; }
+.deroe.mio .pedina { background: var(--cuore); }
+.grande .pedina { font-size: 10px; width: 18px; height: 18px; line-height: 17px; }
 .dsfida { margin: 8px 0; padding: 8px; border: 2px solid #c9b68a; background: #fff8e6; }
 .dsfida .stat.sconfitto { opacity: .5; text-decoration: line-through; }
 .cuoricini .vuoto { filter: grayscale(1) opacity(.35); }
