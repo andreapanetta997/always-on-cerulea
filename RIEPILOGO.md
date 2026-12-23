@@ -142,7 +142,8 @@ Poi apri http://localhost:5173. Attenzione: l'app locale usa lo **stesso databas
 
 ### Come si pubblica
 Si lavora sul branch `main`: ogni push viene pubblicato da Vercel in circa 30–45 secondi.
-A ogni pubblicazione si aggiorna la versione della cache in `sw.js` (ora `always-on-cerulea-v20`), così i telefoni scaricano i file nuovi.
+A ogni pubblicazione si aggiorna la versione della cache in `sw.js`, così i telefoni scaricano i file nuovi.
+Dopo ogni unione controllare che la versione in https://always-on-cerulea.vercel.app/sw.js sia quella di `main`: il 23/12/2026 Vercel non ha pubblicato la PR 22 (v66) e l'app è rimasta alla v65 finché un nuovo push su `main` non ha fatto ripartire la pubblicazione.
 
 ### Sprite degli eroi
 Un'immagine per stirpe e sesso: `sprite/<stirpe>/<tipo>.png` (Tipo 1 = maschi, Tipo 2 = femmine), scelte da Andrea il 22/12 e disegnate con SpriteCook (AI).
