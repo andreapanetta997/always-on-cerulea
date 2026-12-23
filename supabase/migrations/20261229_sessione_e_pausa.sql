@@ -5,8 +5,9 @@
 --    successo dall'ultima sessione.
 -- 2) Un eroe in pausa non conta nei voti, nell'obiettivo di gruppo e nei
 --    contrattacchi della bestia.
+-- Si esegue una volta sola: aggiunge e basta, non toglie niente.
 -- Ridefinisce gioca_minigioco, vota_strada, _aggiorna_bestia e
--- attacca_bestia. Va dopo 20261227. Poi ripubblicare la funzione notifica.
+-- attacca_bestia. Va dopo 20261228. Poi ripubblicare la funzione notifica.
 -- =====================================================================
 
 -- ============================ PROSSIMA SESSIONE ============================
@@ -34,9 +35,7 @@ alter table public.events add column if not exists fuori_riassunto boolean not n
 
 alter table public.sessioni enable row level security;
 alter table public.presenze enable row level security;
-drop policy if exists "membri vedono la prossima sessione" on public.sessioni;
 create policy "membri vedono la prossima sessione" on public.sessioni for select to authenticated using (is_member(campaign_id));
-drop policy if exists "membri vedono le presenze" on public.presenze;
 create policy "membri vedono le presenze" on public.presenze for select to authenticated using (is_member(campaign_id));
 
 -- p_quando null = sessione annullata
@@ -124,7 +123,6 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists blocca_pausa on public.heroes;
 create trigger blocca_pausa before update on public.heroes for each row execute function public.blocca_pausa();
 
 -- obiettivo di gruppo della settimana: tutti gli eroi in gioco con almeno 5 partite finite da lunedì
