@@ -259,3 +259,9 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Invio:** il cron `eventi-programmati` chiama ogni minuto `invia_programmati()`, che crea un evento per ogni eroe e poi chiama la funzione `notifica` (azione `programmati`, col segreto `x-cron`). Se gli eroi scelti non esistono più, l'evento torna "da parte". Il cron `pulizia-registro-cron` tiene 7 giorni di registro.
 - **Due 4 (molto riuscita):** ogni scelta con tiro ha un quarto esito facoltativo, `esiti.critico` in `events_segreti`. Se è vuoto vale l'esito del 4. Serve un attributo da almeno 2 dadi.
 - **Migrazione:** `supabase/migrations/20261227_eventi_programmati.sql` (ridefinisce `rispondi_evento`), poi i due cron in fondo al file e ripubblicare `notifica`.
+
+## La borsa si riempie solo giocando (23/12/2026)
+
+- Il giocatore può togliere, usare, vendere e regalare le sue cose, ma non aggiungere oggetti, cibo, bombe o curiosità: prima poteva scriversi un oggetto e venderlo in bottega. Le aggiunte le fanno il gioco e il master (scheda Eroi).
+- Usare una bottiglia piena lascia ancora la bottiglia vuota. Cuori ed energie restano liberi.
+- **Migrazione:** `supabase/migrations/20261229_solo_togliere.sql` (trigger `blocca_aggiunte_eroe`).
