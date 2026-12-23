@@ -54,7 +54,7 @@ const giornoRoma = (giorniFa = 0) => new Intl.DateTimeFormat("sv-SE", { timeZone
 async function promemoria() {
   const oggi = giornoRoma(), ieri = giornoRoma(1);
   const [{ data: eroi }, { data: mini }] = await Promise.all([
-    admin.from("heroes").select("id, player_id"),
+    admin.from("heroes").select("id, player_id").is("pausa_dal", null), // chi è in pausa non riceve il promemoria
     admin.from("minigiochi").select("hero_id, giorno, serie").gte("giorno", ieri),
   ]);
   const perGiocatore = new Map<string, number>(); // giocatore -> serie più lunga a rischio
@@ -138,6 +138,11 @@ Deno.serve(async (req) => {
       } else if (body.tipo === "dungeon") {
         const { data: d } = await admin.from("dungeoni").select("nome").eq("campaign_id", body.campaign_id).eq("stato", "aperto").maybeSingle();
         payload = { title: `🗝️ Si apre ${d?.nome ?? "un dungeon"}`, body: `${c.name}: 3 mosse al giorno per esplorarlo. Chi colpisce il boss vince un contenitore di cuori.`, url: `/#/c/${body.campaign_id}/dungeon` };
+      } else if (body.tipo === "sessione") {
+        const { data: s } = await admin.from("sessioni").select("quando, nota").eq("campaign_id", body.campaign_id).maybeSingle();
+        if (!s) return json({ inviate: 0 });
+        const giorno = new Date(s.quando).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+        payload = { title: "📅 Prossima sessione", body: `${c.name}: ${giorno}. ${s.nota ? s.nota + ". " : ""}Ci sarai?`, url: `/#/c/${body.campaign_id}/avventure` };
       } else if (body.tipo === "saldi") {
         payload = { title: "🏷️ Saldi in bottega!", body: `${c.name}: solo oggi tutto a metà prezzo.`, url: `/#/c/${body.campaign_id}/bottega` };
       } else return json({ error: "tipo sconosciuto" }, 400);

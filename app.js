@@ -32,6 +32,7 @@ const S = {
   canale: null,
   dungeon: null, eroiDungeon: [], mosseDungeon: [], segretiDungeon: null, dungeonBozza: null, ultimaMossa: null,
   ded: null, libreriaDungeon: [], // editor dei dungeon del master e la sua libreria
+  sessione: null, presenze: [], sessioneBozza: null, riassunto: null, // prossima sessione e racconto per tutti
   daRidisegnare: false,
 };
 
@@ -87,6 +88,9 @@ const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
 const isMaster = () => S.c && S.user && S.c.master_id === S.user.id;
 const mioEroe = () => S.eroi.find((h) => h.player_id === S.user?.id);
 const eroeDi = (id) => S.eroi.find((h) => h.id === id);
+// un eroe in pausa non conta nei voti, nell'obiettivo di gruppo e per la bestia (il server fa lo stesso)
+const inGioco = () => S.eroi.filter((h) => !h.pausa_dal);
+const mioInGioco = () => { const h = mioEroe(); return h?.pausa_dal ? null : h; };
 
 async function notifica(event_id, tipo) {
   try { await sb.functions.invoke('notifica', { body: { action: 'evento', event_id, tipo } }); }
@@ -111,6 +115,7 @@ async function routeDentro() {
     if (!S.c || S.c.id !== id) await apriCampagna(id);
     if (!S.c) return vai('#/');
     S.tab = tab || (isMaster() ? 'eventi' : 'avventure');
+    if (S.tab === 'riassunto') await caricaRiassunto();
   } else {
     chiudiCampagna();
     if (sez !== 'eroe') await caricaCampagne();
@@ -143,6 +148,7 @@ async function caricaCampagne() {
   }
   // minigioco di oggi già fatto? e la serie di ieri, per l'avviso in Home
   const mini = hs?.length ? (await sb.from('minigiochi').select('hero_id,giorno,serie,riposo').in('hero_id', hs.map((h) => h.id)).gte('giorno', giornoRoma(7))).data || [] : [];
+  const { data: sess } = ids.length ? await sb.from('sessioni').select('*').in('campaign_id', ids) : {};
   S.campagne = (cs || []).map((c) => {
     const eroe = (hs || []).find((h) => h.campaign_id === c.id);
     const suoi = eroe ? mini.filter((m) => m.hero_id === eroe.id) : [];
@@ -151,7 +157,8 @@ async function caricaCampagne() {
       ruolo: c.master_id === S.user.id ? 'master' : 'giocatore',
       eroe,
       pendenti: pendenti[c.id] || 0,
-      minigioco: !!eroe && !suoi.some((m) => m.giorno === giornoRoma()),
+      sessione: (sess || []).find((x) => x.campaign_id === c.id && !sessionePassata(x)),
+      minigioco: !!eroe && !eroe.pausa_dal && !suoi.some((m) => m.giorno === giornoRoma()),
       serie: serieViva(suoi),
     };
   });
@@ -176,6 +183,8 @@ async function apriCampagna(id) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'dungeoni', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'eroi_dungeon', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mosse_dungeon', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sessioni', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'presenze', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
 }
@@ -183,12 +192,13 @@ async function apriCampagna(id) {
 function chiudiCampagna() {
   if (S.canale) { sb.removeChannel(S.canale); S.canale = null; }
   S.c = null; S.eroi = []; S.eventi = []; S.editor = null; S.stradaBozza = null;
+  S.sessione = null; S.presenze = []; S.sessioneBozza = null; S.riassunto = null;
   S.dungeon = null; S.eroiDungeon = []; S.mosseDungeon = []; S.segretiDungeon = null; S.dungeonBozza = null; S.ultimaMossa = null;
 }
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }, { data: dungeon }, { data: eroiDungeon }, { data: mosseDungeon }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }, { data: dungeon }, { data: eroiDungeon }, { data: mosseDungeon }, { data: sessione }, { data: presenze }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
@@ -203,9 +213,14 @@ async function caricaDatiCampagna() {
     sb.from('dungeoni').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     sb.from('eroi_dungeon').select('*').eq('campaign_id', id),
     sb.from('mosse_dungeon').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(150),
+    sb.from('sessioni').select('*').eq('campaign_id', id).maybeSingle(),
+    sb.from('presenze').select('*').eq('campaign_id', id),
   ]);
   S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || []; S.tesoro = tesoro;
   S.strada = strada; S.voti = (voti || []).filter((v) => v.strada_id === strada?.id); S.bestia = bestia; S.colpi = (colpi || []).filter((c) => c.bestia_id === bestia?.id);
+  // se il master sposta la sessione, le risposte date per la data vecchia non valgono più
+  S.sessione = sessione; S.presenze = (presenze || []).filter((p) => p.quando === sessione?.quando);
+  if (S.tab === 'riassunto') await caricaRiassunto();
   S.bottega = bottega; S.acquisti = acquisti || [];
   S.dungeon = dungeon; S.eroiDungeon = (eroiDungeon || []).filter((x) => x.dungeon_id === dungeon?.id); S.mosseDungeon = mosseDungeon || [];
   if (dungeon && isMaster()) {
@@ -223,6 +238,13 @@ async function caricaDatiCampagna() {
     const { data: seg } = await sb.from('events_segreti').select('*').in('event_id', S.eventi.map((e) => e.id));
     S.segreti = Object.fromEntries((seg || []).map((s) => [s.event_id, s.esiti]));
   }
+}
+
+// il riassunto lo prepara il server: gli eventi dei compagni non si leggono dalle tabelle
+async function caricaRiassunto() {
+  const { data, error } = await sb.rpc('riassunto_campagna', { p_campaign: S.c.id });
+  if (error) return errore(error);
+  S.riassunto = data;
 }
 
 let liveT;
@@ -307,6 +329,7 @@ function vistaHome() {
         ${c.pendenti ? `<span class="stato risposto">${c.pendenti} ${c.ruolo === 'master' ? 'da risolvere' : c.pendenti === 1 ? 'nuova' : 'nuove'}</span>` : ''}
       </div>
       ${c.minigioco ? `<p class="small pronto">${ic('scintilla')} Minigioco del giorno pronto${c.serie ? ` · ${ic('fiamma')} non perdere la serie di ${c.serie} ${c.serie === 1 ? 'giorno' : 'giorni'}!` : ''}</p>` : ''}
+      ${c.sessione ? `<p class="small">${ic('tenda')} Prossima sessione: <b>${dataSessione(c.sessione.quando)}</b> · <span data-conto="${c.sessione.quando}">${conto(c.sessione.quando)}</span></p>` : ''}
       <p class="muted small">${c.ruolo === 'master' ? 'Sei il master' : `Giochi come <b>${esc(c.eroe?.name)}</b> (${esc(c.eroe?.stirpe)})`}</p>
     </div>`;
   return `
@@ -395,8 +418,9 @@ function vistaCampagna() {
   const daRisolvere = S.eventi.filter((e) => e.stato === 'risposto').length;
   const mio = mioEroe();
   // +1 sulla scheda Avventure finché il minigioco di oggi non è stato giocato
-  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma())
-    + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma())) : 0;
+  const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + sessioneDaConfermare(mio)
+    + (mio.pausa_dal ? 0 : !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma())
+      + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma()))) : 0;
   const tabs = m
     ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'],
       ...(dungeonVisibile() || S.tab === 'dungeon' ? [['dungeon', 'Dungeon', 0, 'fiamma']] : []), ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
@@ -407,6 +431,7 @@ function vistaCampagna() {
       ...(bottegaAperta() || S.tab === 'bottega' ? [['bottega', 'Bottega', 0, 'bottega']] : []), ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
   let corpo = '';
   if (S.tab === 'mappa') corpo = tabMappa();
+  else if (S.tab === 'riassunto') corpo = tabRiassunto();
   else if (S.tab === 'editor' && m) corpo = E.vistaEditor(editorDungeon());
   else if (S.tab === 'dungeon' && (m || mio)) corpo = tabDungeon(mio);
   else if (m) {
@@ -482,13 +507,16 @@ function tabAvventure(eroe) {
     <p>Qui arrivano gli scenari del master: scegli cosa fa il tuo eroe e tira i dadi.</p>
     <p>Ogni giorno, qui sotto, c'è anche un minigioco che dipende da dove si trova il gruppo sulla mappa.</p></div>` : ''}
   ${bannerNotifiche()}
-  ${boxStrada(eroe)}
-  ${boxBestia(eroe)}
+  ${eroe.pausa_dal ? `<div class="box evidenza"><p>${ic('luna')} <b>${esc(eroe.name)} è in pausa</b> dal ${dataBreve(eroe.pausa_dal)}. ${NOTA_PAUSA}</p>
+    <button class="full" data-act="pausa" data-h="${eroe.id}">Torna in gioco</button></div>` : ''}
+  ${boxSessione(eroe)}
+  ${boxStrada(mioInGioco())}
+  ${boxBestia(mioInGioco())}
   ${bottegaAperta() ? `<div class="box pergamena row spread"><span>${ic('bottega')} <b>${D.BOTTEGHE[S.bottega.tipo].arrivo}</b>: resta fino al ${dataBreve(S.bottega.chiude)}.</span>
     <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/bottega">Entra</button></div>` : ''}
   ${dungeonAperto() ? `<div class="box pergamena row spread"><span>${ic('fiamma')} <b>${esc(S.dungeon.nome)}</b> è aperto: ${mosseRimaste(eroe) ? `oggi hai ancora ${mosseRimaste(eroe)} ${mosseRimaste(eroe) === 1 ? 'mossa' : 'mosse'}` : 'per oggi hai finito le mosse'}.</span>
     <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/dungeon">Entra</button></div>` : ''}
-  ${boxMinigioco(eroe)}
+  ${eroe.pausa_dal ? '' : boxMinigioco(eroe)}
   ${debug() ? `<div class="box pergamena"><h2 style="margin-top:0">Dungeon · DEBUG</h2>
     <p class="small">Apre un dungeon pronto nella campagna (senza notifiche) o ridà le mosse di oggi.</p>
     <div class="stack">${[...G.PRONTI.map((p) => [p.cod, `Apri ${p.nome}`]), ['mosse', 'Ridammi le 3 mosse e svegliami']]
@@ -500,6 +528,84 @@ function tabAvventure(eroe) {
   ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
   ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">${ic('pergamena')}Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
+}
+
+const NOTA_PAUSA = 'Un eroe in pausa non blocca voti e obiettivo di gruppo, non fa arrabbiare la bestia e non perde cuori per lei. Intanto non gioca i minigiochi e non prende i premi di gruppo.';
+
+// ---- Prossima sessione: data, conto alla rovescia, presenze ----
+const ORE = 3600e3, SERATA = 12 * ORE; // dopo 12 ore dall'inizio la serata è finita (come sul server)
+const sessionePassata = (x) => Date.parse(x.quando) + SERATA < Date.now();
+const dataSessione = (iso) => new Date(iso).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function conto(iso) {
+  const min = Math.ceil((Date.parse(iso) - Date.now()) / 60e3);
+  if (min <= 0) return 'si gioca adesso!';
+  const g = Math.floor(min / 1440), h = Math.floor(min / 60) % 24, m = min % 60;
+  const n = (v, uno, tanti) => (v ? `${v} ${v === 1 ? uno : tanti}` : '');
+  const parti = g ? [n(g, 'giorno', 'giorni'), n(h, 'ora', 'ore')] : [n(h, 'ora', 'ore'), n(m, 'minuto', 'minuti')];
+  return `tra ${parti.filter(Boolean).join(' e ')}`;
+}
+setInterval(() => document.querySelectorAll('[data-conto]').forEach((x) => { x.textContent = conto(x.dataset.conto); }), 20e3);
+const PRESENZE = { si: ['spunta', 'Ci sono'], forse: ['luna', 'Forse'], no: ['croce', 'Non posso'] };
+const sessioneViva = () => (S.sessione && !sessionePassata(S.sessione) ? S.sessione : null);
+const presenzaDi = (h) => S.presenze.find((p) => p.hero_id === h.id)?.risposta;
+const sessioneDaConfermare = (h) => +(!!sessioneViva() && Date.parse(S.sessione.quando) > Date.now() && !presenzaDi(h));
+// valore per <input type="datetime-local">, nell'ora del telefono
+const oraLocale = (d) => new Date(d - new Date(d).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+function boxSessione(eroe) {
+  const m = isMaster(), x = sessioneViva(), b = S.sessioneBozza;
+  const vaiRiassunto = `<button class="full secondario" data-act="vai" data-to="#/c/${S.c.id}/riassunto">${ic('libro')} Cosa è successo nel frattempo</button>`;
+  const titolo = `<h2 style="margin-top:0">${ic('tenda')} Prossima sessione</h2>`;
+  if (m && b) return `<div class="box pergamena sessione">${titolo}
+    <form data-form="sessione"><label for="s-quando">Giorno e ora</label>
+      <input id="s-quando" name="quando" type="datetime-local" required min="${oraLocale(Date.now())}" data-bind="sessione.quando" value="${esc(b.quando)}">
+      <label for="s-nota">Nota per il gruppo (facoltativa)</label>
+      <input id="s-nota" name="nota" maxlength="120" data-bind="sessione.nota" value="${esc(b.nota)}" placeholder="es. Da Marco, portate i dadi">
+      <p class="small muted">I giocatori ricevono una notifica e dicono se ci sono. Se cambi giorno o ora, lo richiediamo a tutti.</p>
+      <div class="row"><button type="submit" class="grow">Salva</button><button type="button" class="secondario" data-act="sessione-chiudi">Annulla</button></div></form></div>`;
+  if (!x) return `<div class="box pergamena sessione">${titolo}
+    <p class="small">${m ? 'Scegli quando si gioca: il gruppo vede il conto alla rovescia e ti dice chi c\'è.' : 'Il master non ha ancora scelto la data.'}</p>
+    <div class="stack">${m ? '<button class="full" data-act="sessione-modifica">Fissa la data</button>' : ''}${vaiRiassunto}</div></div>`;
+  const mia = eroe && presenzaDi(eroe);
+  const righe = [...Object.entries(PRESENZE).map(([k, [icona, testo]]) => [icona, { si: 'Ci sono', forse: 'Forse', no: 'Non possono' }[k] || testo, S.eroi.filter((h) => presenzaDi(h) === k)]),
+    ['pergamena', 'Devono rispondere', S.eroi.filter((h) => !presenzaDi(h) && !h.pausa_dal)]].filter(([, , l]) => l.length);
+  return `<div class="box pergamena sessione">${titolo}
+    <p class="quando"><b>${dataSessione(x.quando)}</b><span class="conto" data-conto="${x.quando}">${conto(x.quando)}</span></p>
+    ${x.nota ? `<p>${esc(x.nota)}</p>` : ''}
+    ${eroe ? `<div class="row presenza" role="group" aria-label="Ci sarai?">${Object.entries(PRESENZE).map(([k, [icona, testo]]) =>
+      `<button class="mini grow ${mia === k ? '' : 'secondario'}" data-act="presenza" data-r="${k}" aria-pressed="${mia === k}">${ic(icona)} ${testo}</button>`).join('')}</div>` : ''}
+    ${righe.map(([icona, testo, l]) => `<p class="small">${ic(icona)} ${testo}: <b>${l.map((h) => esc(h.name)).join(', ')}</b></p>`).join('')}
+    <div class="stack">${vaiRiassunto}
+    ${m ? `<div class="row"><button class="mini secondario grow" data-act="sessione-modifica">Cambia</button><button class="mini secondario grow" data-act="sessione-annulla">Togli la data</button></div>` : ''}</div></div>`;
+}
+
+// ---- Riassunto per tutti: cosa è successo dall'ultima sessione ----
+function tabRiassunto() {
+  const r = S.riassunto, indietro = `<button class="mini secondario" data-act="vai" data-to="#/c/${S.c.id}">◀ Torna alla campagna</button>`;
+  if (!r) return `<div class="box vuoto-stato">${ic('libro')}Il riassunto non è arrivato.<br>${indietro}</div>`;
+  const nome = (id) => esc(eroeDi(id)?.name || 'un eroe');
+  const giorno = (iso) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+  const fatti = [
+    r.strade.length && [ic('mappa'), `Il gruppo ha scelto la strada per ${r.strade.map(nomeCasella).join(', poi ')}.`],
+    ...r.bestie.map((b) => [ic('fiamma'), b.stato === 'sconfitta' ? `La bestia <b>${esc(b.nome)}</b> è stata abbattuta: colpo finale di ${nome(b.finale)}.`
+      : b.stato === 'fuggita' ? `La bestia <b>${esc(b.nome)}</b> è fuggita.` : `La bestia <b>${esc(b.nome)}</b> minaccia ancora il gruppo.`]),
+    ...r.dungeon.map((d) => [ic('spada'), d.stato === 'completato' ? `<b>${esc(d.nome)}</b> è stato completato${d.finale ? `: colpo finale di ${nome(d.finale)}` : ''}.`
+      : d.stato === 'aperto' ? `Il gruppo sta esplorando <b>${esc(d.nome)}</b>.` : `<b>${esc(d.nome)}</b> si è richiuso prima che il gruppo lo finisse.`]),
+    r.tesoro && [ic('scrigno'), `${nome(r.tesoro.hero_id)} ha trovato il tesoro nascosto: <b>${esc(r.tesoro.cosa)}</b>.`],
+  ].filter(Boolean);
+  const eroi = r.eroi.map((x) => {
+    const parti = [x.partite && `${x.partite} ${x.partite === 1 ? 'minigioco' : 'minigiochi'}${x.gemme > 0 ? ` e ${x.gemme} ${x.gemme === 1 ? 'gemma vinta' : 'gemme vinte'}` : ''}`,
+      x.acquisti && `${x.acquisti} ${x.acquisti === 1 ? 'acquisto' : 'acquisti'} in bottega`, x.curiosita.length && `curiosità: ${x.curiosita.map(esc).join(', ')}`];
+    return `<p><b>${nome(x.hero_id)}</b> · ${parti.filter(Boolean).join(' · ')}</p>`;
+  });
+  const vuoto = !fatti.length && !eroi.length && !r.eventi.length;
+  return `<div class="box pergamena"><h2 style="margin-top:0">${ic('libro')} Cosa è successo nel frattempo</h2>
+      <p class="small">${r.prima ? 'Dall\'inizio della campagna' : `Dalla sessione del ${giorno(r.da)}`}${r.serata ? ' fino a stasera' : ' a oggi'}.</p>
+      ${isMaster() ? '<p class="small muted">Lo vedono tutti i giocatori. Dal Diario puoi togliere un evento che deve restare segreto.</p>' : ''}
+      ${fatti.map(([i, t]) => `<p class="fatto">${i}<span>${t}</span></p>`).join('')}${indietro}</div>
+    ${r.eventi.length ? `<h2>Avventure</h2>${r.eventi.map((e) => `<div class="box pergamena"><div class="evento-luogo">${nome(e.hero_id)}${e.luogo ? ` · ${esc(e.luogo)}` : ''} · ${quando(e.quando)}</div>
+      <p class="small">${esc(e.scenario)}</p>${e.scelta ? `<p><b>→ ${esc(e.scelta)}</b></p>` : ''}<p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div></div>`).join('')}` : ''}
+    ${eroi.length ? `<h2>Tra un'avventura e l'altra</h2><div class="box">${eroi.join('')}</div>` : ''}
+    ${vuoto ? `<div class="box vuoto-stato">${ic('tenda')}Tutto tranquillo: ancora niente da raccontare.</div>` : ''}`;
 }
 
 // ---- Minigioco del giorno: il terreno della casella del gruppo decide il gioco (data.js TERRENI) ----
@@ -543,7 +649,7 @@ function boxMinigioco(eroe, prova = null) {
   const finita = p?.stato === 'fine';
   const serie = p ? p.serie : serieViva(miei);
   // obiettivo di gruppo: ogni eroe della campagna con 5 partite finite da lunedì
-  const lun = lunediRoma(), pronti = prova ? 0 : S.eroi.filter((x) => S.minigiochi.filter((m) => m.hero_id === x.id && m.stato === 'fine' && m.giorno >= lun).length >= 5).length;
+  const lun = lunediRoma(), pronti = prova ? 0 : inGioco().filter((x) => S.minigiochi.filter((m) => m.hero_id === x.id && m.stato === 'fine' && m.giorno >= lun).length >= 5).length;
   // aiuti comprati dal mercante ambulante (segni): si consumano da soli sul server
   const aiuto = (nome) => !prova && eroe.segni.includes(nome);
   const tasto = (mossa, testo, cls = '') => `<button class="${cls}" data-act="minigioco" data-gioco="${gioco}" data-mossa="${mossa}" ${prova ? 'data-prova="1"' : ''}>${testo}</button>`;
@@ -597,7 +703,7 @@ function boxMinigioco(eroe, prova = null) {
     <p class="small">${finita ? (prova ? 'Prova finita: nessun premio reale.' : `Per oggi hai già tentato la sorte. Nuovo tentativo tra ${traQuanto()}.`) : `${prova ? 'Prova, nessun premio reale. ' : ''}${!p && serie ? `<b>Non perdere la serie di ${serie} ${serie === 1 ? 'giorno' : 'giorni'}!</b> ` : ''}${g.invito}`}</p>
     ${corpo}
     ${prova && finita ? `<button class="full secondario" data-act="minigioco-prova-reset" data-gioco="${gioco}">Riprova</button>` : `<p class="small muted">Ogni 7 giorni di fila: +3 gemme bonus${serie % 7 ? ` (ne mancano ${7 - (serie % 7)})` : ''}. Un giorno saltato a settimana non spezza la serie.</p>
-    ${S.eroi.length > 1 ? `<p class="small">${ic('chiave')} Obiettivo del gruppo: tutti giocano 5 giorni da lunedì, +1 chiave a testa. <b>${pronti}/${S.eroi.length}</b> eroi ci sono già.</p>` : ''}`}
+    ${inGioco().length > 1 ? `<p class="small">${ic('chiave')} Obiettivo del gruppo: tutti giocano 5 giorni da lunedì, +1 chiave a testa. <b>${pronti}/${inGioco().length}</b> eroi ci sono già.</p>` : ''}`}
   </div>`;
 }
 
@@ -673,7 +779,7 @@ function schedaEroe(h, modificabile) {
     + `${ic(iconaOggetto(o))}<span>${esc(o)}</span>${modificabile ? '<i aria-hidden="true">✕</i></button>' : '</div>'}`;
   return `<div class="box scheda">
     <div class="ritratto-eroe ${paesaggio(terrenoGruppo(), undefined, 88, 54)}">${SPRITE_EROI ? spriteEroe(h) : ''}
-      <div class="nome-eroe"><h2>${esc(h.name)}</h2><span class="small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span></div></div>
+      <div class="nome-eroe"><h2>${esc(h.name)}</h2><span class="small">${esc(h.stirpe)} · ${esc(S.profili[h.player_id] || '')}</span>${h.pausa_dal ? `<span class="stato">IN PAUSA</span>` : ''}</div></div>
     <div class="row spread barra-vita"><div class="risorse">${pips(h.cuori, h.cuori_max, cuore)}</div>${piuMeno('cuori', 'perdi cuore', 'recupera cuore')}</div>
     <div class="row spread barra-vita"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>${piuMeno('energie', 'spendi energia', 'recupera energia')}</div>
     <div class="attributi" style="margin:12px 0">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<div class="attributo">${ic(ICONE_ATTRIBUTI[k])}<div class="n">${h[k]}</div><div class="l">${a.nome}</div></div>`).join('')}</div>
@@ -699,6 +805,8 @@ function schedaEroe(h, modificabile) {
       <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="spuntini" ${h.spuntini ? '' : 'disabled'}>Mangia spuntino</button>
       <button class="mini secondario" data-act="usa-cibo" data-h="${h.id}" data-cibo="pasti" ${h.pasti ? '' : 'disabled'}>Mangia pasto</button>
       ${h.oggetti.map((o, i) => (o.startsWith('Bottiglia: ') ? `<button class="mini secondario" data-act="usa-bottiglia" data-h="${h.id}" data-i="${i}">${o.includes('Vespa') ? 'Libera' : 'Usa'} ${esc(o.slice(11).toLowerCase())}</button>` : '')).join('')}</div>` : ''}
+    ${modificabile ? `<h3 class="titoletto">${ic('luna')} Pausa</h3><p class="small muted">${h.pausa_dal ? `In pausa dal ${dataBreve(h.pausa_dal)}. ` : ''}${NOTA_PAUSA}</p>
+      <button class="mini secondario" data-act="pausa" data-h="${h.id}">${h.pausa_dal ? 'Torna in gioco' : 'Metti in pausa'}</button>` : ''}
   </div>`;
 }
 
@@ -742,7 +850,7 @@ function tabMappa() {
     ${m && !S.stradaBozza ? `<p class="small muted">Tocca una casella e poi toccala di nuovo per spostare lì il segnaposto del gruppo.</p>
       ${pos ? '<button class="secondario" data-act="posizione" data-pos="">Togli il segnaposto</button>' : ''}` : ''}
   </div>
-  ${boxStrada(mioEroe())}
+  ${boxStrada(mioInGioco())}
   ${m ? boxBestia(null) : ''}
   ${m ? boxBottegaMaster() : ''}
   ${m ? boxDungeonMaster() : ''}
@@ -773,7 +881,7 @@ function boxStrada(eroe) {
       return eroe ? `<button class="opzione vota ${mio?.casella === o.casella ? 'scelta' : ''}" data-act="vota-strada" data-casella="${o.casella}" ${mio?.casella === o.casella ? 'aria-pressed="true"' : ''}>${dentro}</button>`
         : `<div class="opzione">${dentro}</div>`;
     }).join('')}</div>
-    <p class="small">Hanno votato <b>${S.voti.length}/${S.eroi.length}</b>. ${eroe ? (mio ? 'Puoi cambiare voto finché non votano tutti.' : 'Tocca la strada che preferisci.') : 'Quando votano tutti il gruppo si sposta da solo.'}</p>
+    <p class="small">Hanno votato <b>${inGioco().filter((h) => S.voti.some((v) => v.hero_id === h.id)).length}/${inGioco().length}</b>. ${eroe ? (mio ? 'Puoi cambiare voto finché non votano tutti.' : 'Tocca la strada che preferisci.') : 'Quando votano tutti il gruppo si sposta da solo.'}</p>
     ${m ? '<button class="secondario full" data-act="chiudi-strada">Chiudi il voto ora</button>' : ''}</div>`;
 }
 
@@ -790,7 +898,7 @@ function boxBestia(eroe) {
   const evoca = m ? `<form data-form="bestia" class="stack" style="margin-top:10px">
       <div class="row"><input name="nome" placeholder="Nome (es. Lupo grigio)" maxlength="40" required class="grow" aria-label="Nome della bestia" list="nomi-bestia">
       <datalist id="nomi-bestia"><option value="Lupo grigio"><option value="Cinghiale"><option value="Vedova Nera"><option value="Drago"><option value="Golem"></datalist>
-      <input name="pv" type="number" min="5" max="500" value="${10 * Math.max(1, S.eroi.length)}" aria-label="Punti vita" style="width:5em"> <span class="small">PV</span></div>
+      <input name="pv" type="number" min="5" max="500" value="${10 * Math.max(1, inGioco().length)}" aria-label="Punti vita" style="width:5em"> <span class="small">PV</span></div>
       <button type="submit">${b && bestiaViva() ? 'Sostituisci con una nuova bestia' : 'Fai comparire la bestia'}</button>
     </form>` : '';
   if (!b || (!bestiaViva() && b.inizio < giornoRoma(7))) return m ? `<div class="box pergamena"><h2 style="margin-top:0">${ic('fiamma')} Bestia della settimana</h2>
@@ -809,7 +917,7 @@ function boxBestia(eroe) {
     <div class="vita" role="meter" aria-label="Punti vita" aria-valuemin="0" aria-valuemax="${b.pv_max}" aria-valuenow="${b.pv}"><i style="width:${Math.round(100 * b.pv / b.pv_max)}%"></i></div>
     <p class="small">${b.pv}/${b.pv_max} punti vita${viva ? ` · fugge dopo il ${fineBestia(b).split('-').reverse().slice(0, 2).join('/')}` : ''}</p>
     ${stato}
-    ${viva ? `<p class="small">Oggi hanno attaccato <b>${colpiOggi.length}/${S.eroi.length}</b>${colpiOggi.length ? `: ${colpiOggi.map((c) => nome(c.hero_id)).join(', ')}` : ''}.
+    ${viva ? `<p class="small">Oggi hanno attaccato <b>${inGioco().filter((h) => colpiOggi.some((c) => c.hero_id === h.id)).length}/${inGioco().length}</b>${colpiOggi.length ? `: ${colpiOggi.map((c) => nome(c.hero_id)).join(', ')}` : ''}.
       ${b.scudi ? `Il gruppo ha ${b.scudi} ${b.scudi === 1 ? 'scudo' : 'scudi'}.` : ''}
       ${b.debole ? `${nome(b.debole)} ha trovato il punto debole: il prossimo compagno colpisce doppio.` : ''}</p>
       <p class="small muted">Se a fine giornata qualcuno non ha attaccato, la bestia toglie 1 cuore a tutti (uno scudo la ferma).</p>` : ''}
@@ -1168,6 +1276,7 @@ function tabEventiMaster() {
   const att = S.eventi.filter((e) => e.stato === 'in_attesa');
   const ris = S.eventi.filter((e) => e.stato === 'risolto').slice(0, 15);
   return `
+  ${boxSessione(null)}
   ${S.eroi.length ? `<button class="full oro" data-act="nuovo-evento">+ Nuovo evento</button>` : `<div class="box">Nessun eroe ancora. Condividi il codice <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b> con i tuoi amici: lo trovi anche in ⚙.</div>`}
   ${risp.length ? `<h2>Da risolvere (${risp.length})</h2>${risp.map(cardRisolvi).join('')}` : ''}
   ${att.length ? `<h2>In attesa di risposta (${att.length})</h2>${att.map((e) => cardEventoMaster(e)).join('')}` : ''}
@@ -1234,7 +1343,7 @@ function editorEvento() {
     <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${[...new Set(D.MODELLI.map((m) => m.luogo || 'In viaggio'))].map((l) => `<optgroup label="${esc(l)}">${
       D.MODELLI.map((m, i) => (m.luogo || 'In viaggio') === l ? `<option value="${i}">${esc(m.titolo)}</option>` : '').join('')}</optgroup>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
     <label>A chi lo mandi?</label>
-    <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('')}</div>
+    <div class="row">${S.eroi.map((h) => `<label class="chip row" style="margin:0;color:inherit"><input type="checkbox" data-act-change="dest" value="${h.id}" ${E.eroi.includes(h.id) ? 'checked' : ''}> ${esc(h.name)}${h.pausa_dal ? ' (in pausa)' : ''}</label>`).join('')}</div>
     <p class="small muted">Se scegli più eroi, ognuno riceve la sua copia e risponde da solo.</p>
     <label for="f-luogo">Luogo</label>
     <input id="f-luogo" data-bind="editor.luogo" list="luoghi" value="${esc(E.luogo)}" placeholder="es. Boscombroso">
@@ -1319,10 +1428,12 @@ function tabDiario() {
     const h = eroeDi(e.hero_id);
     const scelta = e.scelta != null ? e.opzioni[e.scelta]?.testo : e.testo_libero;
     return `<div class="box pergamena"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.resolved_at)}</div>
-      <p class="small">${esc(e.scenario)}</p><p><b>→ ${esc(scelta)}</b>${e.tiro ? ` <span class="small">(${ic('dado')} ${e.tiro.risultato})</span>` : ''}</p><p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div></div>`;
+      <p class="small">${esc(e.scenario)}</p><p><b>→ ${esc(scelta)}</b>${e.tiro ? ` <span class="small">(${ic('dado')} ${e.tiro.risultato})</span>` : ''}</p><p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div>
+      <label class="row small"><input type="checkbox" data-act-change="nel-riassunto" data-ev="${e.id}" ${e.fuori_riassunto ? '' : 'checked'}> Nel riassunto del gruppo</label></div>`;
   };
   return `<div class="box">
-    <p class="small">Il diario raccoglie tutto quello che gli eroi hanno fatto da soli. Leggilo a inizio sessione come riassunto.</p>
+    <p class="small">Il diario raccoglie tutto quello che gli eroi hanno fatto da soli, e lo vedi solo tu. I giocatori leggono il riassunto: togli la spunta agli eventi che devono restare segreti.</p>
+    <button class="full secondario" data-act="vai" data-to="#/c/${S.c.id}/riassunto">${ic('libro')} Apri il riassunto del gruppo</button>
     <p class="small muted">${dal ? `Ultima sessione iniziata: ${quando(dal)}` : 'Nessuna sessione segnata finora.'}</p>
     <button class="full secondario" data-act="segna-sessione">Inizia nuova sessione da adesso</button></div>
     <h2>${dal ? 'Dall\'ultima sessione' : 'Tutto il diario'} (${nuovi.length})</h2>
@@ -1416,7 +1527,7 @@ function chiudiDialog() { document.getElementById('dialog')?.remove(); }
 // ---------- binding per gli editor ----------
 function leggiPath(path) {
   const [radice, ...parti] = path.split('.');
-  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : radice === 'libere' ? S.libere : S.risolvi;
+  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : radice === 'libere' ? S.libere : radice === 'sessione' ? S.sessioneBozza : S.risolvi;
   for (const p of parti.slice(0, -1)) o = o[p];
   return [o, parti[parti.length - 1]];
 }
@@ -1437,6 +1548,12 @@ document.addEventListener('change', async (ev) => {
   }
   if (el.matches('[data-bind][data-rerender]')) { const [o, k] = leggiPath(el.dataset.bind); o[k] = el.value; bozza.salva(); render(); return; }
   const a = el.dataset.actChange;
+  if (a === 'nel-riassunto') {
+    const e = S.eventi.find((x) => x.id === el.dataset.ev), fuori = !el.checked;
+    const { error } = await sb.from('events').update({ fuori_riassunto: fuori }).eq('id', e.id);
+    if (error) { el.checked = fuori; return errore(error); }
+    e.fuori_riassunto = fuori; toast(fuori ? 'Tolto dal riassunto: lo vedete solo tu e il giocatore' : 'Ora è nel riassunto del gruppo');
+  }
   if (a === 'anteprima-eroe') anteprimaEroe();
   if (a === 'valore-attributo') {
     const f = el.form, attr = Object.keys(D.ATTRIBUTI), libero = [1, 2, 3].find((n) => attr.every((k) => +f[k].value !== n));
@@ -1573,10 +1690,36 @@ const azioni = {
     await caricaDatiCampagna(); render();
   },
   'segna-sessione': async () => {
-    const ora = new Date().toISOString();
-    const { error } = await sb.from('campaigns').update({ ultima_sessione: ora }).eq('id', S.c.id);
+    const { data, error } = await sb.rpc('inizia_sessione', { p_campaign: S.c.id });
     if (error) return errore(error);
-    S.c.ultima_sessione = ora; toast('Nuova sessione iniziata. Buon divertimento!'); render();
+    S.c.ultima_sessione = data; toast('Nuova sessione iniziata. Buon divertimento!');
+    await caricaDatiCampagna();
+    vai(`#/c/${S.c.id}/riassunto`); // si comincia raccontando cosa è successo
+  },
+  'sessione-modifica': () => { const x = sessioneViva(); S.sessioneBozza = { quando: x ? oraLocale(Date.parse(x.quando)) : '', nota: x?.nota || '' }; render(); },
+  'sessione-chiudi': () => { S.sessioneBozza = null; render(); },
+  'sessione-annulla': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per annullare la sessione')) return;
+    const { error } = await sb.rpc('fissa_sessione', { p_campaign: S.c.id, p_quando: null });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render(); toast('Sessione annullata');
+  },
+  presenza: async (el) => {
+    el.closest('.presenza').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const { error } = await sb.rpc('rispondi_sessione', { p_hero: mioEroe().id, p_risposta: el.dataset.r });
+    if (error) errore(error);
+    await caricaDatiCampagna(); render();
+  },
+  pausa: async (el) => {
+    const h = eroeDi(el.dataset.h), pausa = !h.pausa_dal;
+    if (pausa && !confermato(el, `Tocca di nuovo per mettere in pausa ${h.name}`)) return;
+    el.disabled = true;
+    const { data, error } = await sb.rpc('metti_in_pausa', { p_hero: h.id, p_pausa: pausa });
+    if (error) { el.disabled = false; return errore(error); }
+    await caricaDatiCampagna(); render();
+    toast(data.scelta ? `${h.name} è in pausa. Avevano votato tutti gli altri: il gruppo va in ${data.scelta}!`
+      : data.gruppo ? `${h.name} è in pausa. Obiettivo del gruppo raggiunto: +1 chiave a chi è in gioco!`
+        : pausa ? `${h.name} è in pausa` : `${h.name} è di nuovo in gioco!`);
   },
   'minigioco-prova-reset': (el) => { delete S.prove[el.dataset.gioco]; render(); },
   // Una mossa: sul server vero (gioca_minigioco) o, in debug, solo l'esito senza salvare (prova_minigioco)
@@ -1919,6 +2062,14 @@ const forms = {
     if (error) throw error;
     await caricaDatiCampagna(); render(); toast(`${nome} è comparsa!`);
     avvisaGruppo('bestia');
+  },
+  sessione: async (f) => {
+    const quando = new Date(f.quando.value).toISOString(), nota = f.nota.value.trim();
+    const spostata = !S.sessione || Date.parse(S.sessione.quando) !== Date.parse(quando);
+    const { error } = await sb.rpc('fissa_sessione', { p_campaign: S.c.id, p_quando: quando, p_nota: nota });
+    if (error) throw error;
+    S.sessioneBozza = null; await caricaDatiCampagna(); render(); toast(`Si gioca ${dataSessione(quando)}`);
+    if (spostata) avvisaGruppo('sessione');
   },
   bottega: async (f) => {
     const tipo = f.tipo.value, giorni = +f.giorni.value;
