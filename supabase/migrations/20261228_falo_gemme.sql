@@ -19,7 +19,6 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists blocca_gemme_chiavi on public.heroes;
 create trigger blocca_gemme_chiavi before update on public.heroes for each row execute function public.blocca_gemme_chiavi();
 
 -- ---------- falò ----------
@@ -38,7 +37,6 @@ create index if not exists falo_campaign_id_created_at_idx on public.falo (campa
 create index if not exists falo_hero_id_idx on public.falo (hero_id);
 create index if not exists falo_a_hero_id_idx on public.falo (a_hero_id);
 alter table public.falo enable row level security;
-drop policy if exists "membri leggono il falo" on public.falo;
 create policy "membri leggono il falo" on public.falo for select to authenticated using (is_member(campaign_id));
 
 create or replace function public.falo_scrivi(p_campaign uuid, p_testo text) returns uuid
