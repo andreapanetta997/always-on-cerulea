@@ -733,12 +733,13 @@ const ICONE_ATTRIBUTI = { forza: 'pugno', coraggio: 'scudo', intuito: 'occhio' }
 function schedaEroe(h, modificabile) {
   const slot = h.borsa_grande ? 8 : 4, usati = slotUsati(h);
   const pips = (n, max, icona) => Array.from({ length: max }, (_, i) => icona(i < n)).join('');
-  const ctl = (campo, nome, val, edit = modificabile) => {
+  // piu: il tasto + (false per quello che il giocatore può solo togliere: lo aggiungono il gioco e il master)
+  const ctl = (campo, nome, val, edit = modificabile, piu = true) => {
     const aria = esc(nome.replace(/<[^>]+>/g, '').replace(/\(.*\)/, '').trim());
     return `<div class="stat"><span class="nome">${nome}</span>
     ${edit ? `<button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="-1" aria-label="meno ${aria}">−</button>` : ''}
     <span class="val">${val}</span>
-    ${edit ? `<button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="1" aria-label="più ${aria}">+</button>` : ''}</div>`;
+    ${edit && piu ? `<button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="1" aria-label="più ${aria}">+</button>` : ''}</div>`;
   };
   const st = D.STIRPI[h.stirpe];
   const piuMeno = (campo, meno, piu) => (modificabile ? `<div class="piumeno"><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="-1" aria-label="${meno}">−</button><button class="icona secondario" data-act="mod" data-h="${h.id}" data-campo="${campo}" data-d="1" aria-label="${piu}">+</button></div>` : '');
@@ -754,15 +755,15 @@ function schedaEroe(h, modificabile) {
     <p class="small speciale">${ic('scintilla')} <span>${esc(st?.speciale || '')}</span></p>
     ${ctl('gemme', `${ic('gemma')} Gemme`, h.gemme, isMaster())}
     ${ctl('chiavi', `${ic('chiave')} Chiavi`, h.chiavi, isMaster())}
-    ${isMaster() || !modificabile ? '' : `<p class="small muted">Gemme e chiavi le cambiano solo il gioco e il master. Per regalare gemme a un compagno vai al <button class="link" style="padding:0" data-act="vai" data-to="#/c/${S.c.id}/falo">falò</button>.</p>`}
-    ${ctl('spuntini', `${ic('mela')} Spuntini <span class="muted small">(+1♥ +1✦)</span>`, h.spuntini)}
-    ${ctl('pasti', `${ic('carne')} Pasti <span class="muted small">(+3♥ +3✦)</span>`, h.pasti)}
-    ${ctl('bombe', `${ic('bomba')} Bombe`, h.bombe ?? 0)}
+    ${isMaster() || !modificabile ? '' : `<p class="small muted">Gemme, chiavi, cibo, bombe e oggetti li aggiungono solo il gioco e il master. Per fare un dono a un compagno vai al <button class="link" style="padding:0" data-act="vai" data-to="#/c/${S.c.id}/falo">falò</button>.</p>`}
+    ${ctl('spuntini', `${ic('mela')} Spuntini <span class="muted small">(+1♥ +1✦)</span>`, h.spuntini, modificabile, isMaster())}
+    ${ctl('pasti', `${ic('carne')} Pasti <span class="muted small">(+3♥ +3✦)</span>`, h.pasti, modificabile, isMaster())}
+    ${ctl('bombe', `${ic('bomba')} Bombe`, h.bombe ?? 0, modificabile, isMaster())}
     ${ctl('frammenti', `${ic('frammento')} Frammenti della Trinità`, h.frammenti, isMaster())}
     ${isMaster() ? ctl('cuori_max', `${ic('cuore_max')} Cuori massimi`, h.cuori_max) + ctl('energie_max', `${ic('energia_max')} Energie massime`, h.energie_max) : ''}
     <h3 class="titoletto">${ic('borsa')} Borsa ${h.borsa_grande ? 'grande' : 'piccola'} <span class="small muted">${usati}/${slot}</span></h3>
     <div class="borsa">${h.bombe ? `<div class="slot">${ic('bomba')}<span>Bombe (${h.bombe})</span></div>` : ''}${h.oggetti.map(casella).join('')}${'<div class="slot libero"></div>'.repeat(Math.max(0, slot - usati))}</div>
-    ${modificabile ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
+    ${isMaster() ? `<form class="row" data-form="aggiungi-oggetto" data-h="${h.id}" style="margin-top:8px"><input name="o" placeholder="Aggiungi oggetto" class="grow" maxlength="40"><button class="mini" type="submit">+</button></form>` : ''}
     <h3 class="titoletto">${ic('scintilla')} Album delle curiosità <span class="small muted">${(h.curiosita || []).length}/16</span></h3>
     <div>${(h.curiosita || []).map((o, i) => `<span class="chip curiosita ${isMaster() ? 'x' : ''}" ${isMaster() ? `data-act="togli-curiosita" data-h="${h.id}" data-i="${i}"` : ''}>${esc(o)}${isMaster() ? ' ✕' : ''}</span>`).join('') || '<span class="muted small">Ancora vuoto: i minigiochi a volte nascondono qualcosa di raro.</span>'}</div>
     ${boxCollezionista(h, modificabile)}
