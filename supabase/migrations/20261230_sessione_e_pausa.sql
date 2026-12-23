@@ -7,7 +7,7 @@
 --    contrattacchi della bestia.
 -- Si esegue una volta sola: aggiunge e basta, non toglie niente.
 -- Ridefinisce gioca_minigioco, vota_strada, _aggiorna_bestia e
--- attacca_bestia. Va dopo 20261228. Poi ripubblicare la funzione notifica.
+-- attacca_bestia. Va dopo 20261229. Poi ripubblicare la funzione notifica.
 -- =====================================================================
 
 -- ============================ PROSSIMA SESSIONE ============================
