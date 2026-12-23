@@ -509,3 +509,21 @@ export const BOTTEGHE = {
   ambulante: { nome: 'Mercante ambulante', arrivo: 'È arrivato il mercante ambulante' },
   citta:     { nome: 'Bottega di città',   arrivo: 'La bottega di città è aperta' },
 };
+
+// ---------- ora italiana ----------
+// L'app ragiona in ora italiana ovunque si trovi il telefono (ora legale compresa)
+/** Istante (ISO o ms) scritto come "2026-12-24T21:00" in ora italiana, il formato di datetime-local. */
+export const isoInRoma = (t) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', dateStyle: 'short', timeStyle: 'short' }).format(new Date(t)).replace(' ', 'T');
+/** Il contrario: "2026-12-24T21:00" in ora italiana diventa un ISO in UTC. Null se la data non è valida. */
+export function romaInIso(locale) {
+  const muro = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(locale) ? Date.parse(locale + ':00Z') : NaN;
+  if (Number.isNaN(muro)) return null;
+  let t = muro;
+  for (let i = 0; i < 2; i++) t += muro - Date.parse(isoInRoma(t) + ':00Z'); // il secondo giro serve vicino al cambio d'ora
+  return new Date(t).toISOString();
+}
+/** Istante leggibile in ora italiana: "gio 24 dic alle 21:00". */
+export const dataRoma = (t) => {
+  const f = (o) => new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', ...o }).format(new Date(t));
+  return `${f({ weekday: 'short', day: 'numeric', month: 'short' })} alle ${f({ hour: '2-digit', minute: '2-digit' })}`;
+};
