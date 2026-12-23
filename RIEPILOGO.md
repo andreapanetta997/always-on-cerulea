@@ -244,3 +244,11 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 
 - **Risposta libera:** quello che il giocatore scrive resta nella bozza del telefono (`S.libere`, insieme alle bozze del master) finché non parte. Tornare nell'app o ricevere un aggiornamento non ridisegna la pagina mentre si scrive (`ridisegnaSeLibero`), e il ridisegno rimandato aspetta che il dito si alzi dal bottone.
 - **"Perde oggetto" e "Perde segno"** tolgono una copia sola; per toglierne due si mette l'effetto due volte. Migrazione `supabase/migrations/20261226_togli_una_copia.sql`.
+
+## Falò degli eroi e gemme protette (23/12/2026)
+
+- **Falò:** pagina aperta da Avventure (giocatori) o da Eventi (master). Tutti si scrivono (`falo_scrivi`, massimo 300 caratteri); gli eroi si regalano gemme, spuntini, pasti, bombe e oggetti della borsa (`falo_dona`, doppio tocco per confermare). Le chiavi non si regalano. Se la borsa di chi riceve è piena il dono non parte. Tabella `falo`; `hero_id` vuoto = il master.
+- **Togliere un messaggio:** chi l'ha scritto o il master (`falo_togli`). I doni non si tolgono e compaiono nel Diario del master.
+- **Notifiche** (Edge Function `notifica`, azione `falo`): un dono avvisa chi lo riceve; un messaggio avvisa tutti, ma solo se al falò nessuno scriveva da 10 minuti.
+- **Gemme e chiavi protette:** il trigger `blocca_gemme_chiavi` rifiuta le modifiche dirette dei giocatori; nella scheda i tasti + e − di gemme e chiavi li vede solo il master.
+- **Migrazione:** `supabase/migrations/20261227_falo_gemme.sql`, poi ripubblicare la funzione `notifica`.

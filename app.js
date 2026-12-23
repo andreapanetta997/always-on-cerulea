@@ -3,7 +3,7 @@ import * as D from './data.js';
 import * as G from './dungeon.js';
 import * as E from './editor.js';
 import * as I from './stanze.js';
-import { paesaggio } from './paesaggi.js';
+import { paesaggio, disegnino } from './paesaggi.js';
 import { iconaOggetto } from './icone.js';
 import { dado, lancio, atterra, SKIN, skinDadi, scegliSkin } from './dadi.js';
 import { cuore, energia, segnaposto, spriteEroe, contaCorporatura, cespuglio, roccia, luce, galleggiante, ic, lago, LAGO_GALLEGGIANTE, stemma, ritrattoBestia, haRitratto, spriteMostro } from './sprite.js';
@@ -32,6 +32,7 @@ const S = {
   canale: null,
   dungeon: null, eroiDungeon: [], mosseDungeon: [], segretiDungeon: null, dungeonBozza: null, ultimaMossa: null,
   ded: null, libreriaDungeon: [], // editor dei dungeon del master e la sua libreria
+  falo: [], faloBozza: null, // il falò: messaggi e doni, e quello che si sta scrivendo
   daRidisegnare: false,
 };
 
@@ -176,19 +177,20 @@ async function apriCampagna(id) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'dungeoni', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'eroi_dungeon', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mosse_dungeon', filter: `campaign_id=eq.${id}` }, aggiornaLive)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'falo', filter: `campaign_id=eq.${id}` }, aggiornaLive)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (p) => { if (S.c?.id === id) Object.assign(S.c, p.new); aggiornaLive(); })
     .subscribe();
 }
 
 function chiudiCampagna() {
   if (S.canale) { sb.removeChannel(S.canale); S.canale = null; }
-  S.c = null; S.eroi = []; S.eventi = []; S.editor = null; S.stradaBozza = null;
+  S.c = null; S.eroi = []; S.eventi = []; S.editor = null; S.stradaBozza = null; S.falo = []; S.faloBozza = null;
   S.dungeon = null; S.eroiDungeon = []; S.mosseDungeon = []; S.segretiDungeon = null; S.dungeonBozza = null; S.ultimaMossa = null;
 }
 
 async function caricaDatiCampagna() {
   const id = S.c.id;
-  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }, { data: dungeon }, { data: eroiDungeon }, { data: mosseDungeon }] = await Promise.all([
+  const [{ data: eroi }, { data: eventi }, { data: minigiochi }, { data: tesoro }, { data: strada }, { data: voti }, { data: bestia }, { data: colpi }, { data: bottega }, { data: acquisti }, { data: dungeon }, { data: eroiDungeon }, { data: mosseDungeon }, { data: falo }] = await Promise.all([
     sb.from('heroes').select('*').eq('campaign_id', id).order('created_at'),
     sb.from('events').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
     sb.from('minigiochi').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(300),
@@ -203,11 +205,13 @@ async function caricaDatiCampagna() {
     sb.from('dungeoni').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     sb.from('eroi_dungeon').select('*').eq('campaign_id', id),
     sb.from('mosse_dungeon').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(150),
+    sb.from('falo').select('*').eq('campaign_id', id).order('created_at', { ascending: false }).limit(100),
   ]);
   S.eroi = eroi || []; S.eventi = eventi || []; S.minigiochi = minigiochi || []; S.tesoro = tesoro;
   S.strada = strada; S.voti = (voti || []).filter((v) => v.strada_id === strada?.id); S.bestia = bestia; S.colpi = (colpi || []).filter((c) => c.bestia_id === bestia?.id);
   S.bottega = bottega; S.acquisti = acquisti || [];
   S.dungeon = dungeon; S.eroiDungeon = (eroiDungeon || []).filter((x) => x.dungeon_id === dungeon?.id); S.mosseDungeon = mosseDungeon || [];
+  S.falo = falo || [];
   if (dungeon && isMaster()) {
     const { data: seg } = await sb.from('dungeoni_segreti').select('*').eq('dungeon_id', dungeon.id).maybeSingle();
     S.segretiDungeon = seg;
@@ -396,7 +400,7 @@ function vistaCampagna() {
   const mio = mioEroe();
   // +1 sulla scheda Avventure finché il minigioco di oggi non è stato giocato
   const nuovi = mio ? S.eventi.filter((e) => e.hero_id === mio.id && e.stato === 'in_attesa').length + !S.minigiochi.some((x) => x.hero_id === mio.id && x.giorno === giornoRoma())
-    + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma())) : 0;
+    + (!!S.strada && !S.voti.some((v) => v.hero_id === mio.id)) + (bestiaViva() && !S.colpi.some((c) => c.hero_id === mio.id && c.giorno === giornoRoma())) + (S.tab !== 'falo' && faloNuovi() > 0) : 0;
   const tabs = m
     ? [['eventi', 'Eventi', daRisolvere, 'pergamena'], ['eroi', 'Eroi', 0, 'elmo'], ['mappa', 'Mappa', 0, 'mappa'],
       ...(dungeonVisibile() || S.tab === 'dungeon' ? [['dungeon', 'Dungeon', 0, 'fiamma']] : []), ['diario', 'Diario', 0, 'libro'], ['opzioni', 'Altro', 0, 'ingranaggio']]
@@ -405,8 +409,11 @@ function vistaCampagna() {
       ...(dungeonVisibile() || S.tab === 'dungeon' ? [['dungeon', 'Dungeon', mosseRimaste(mio), 'fiamma']] : []),
       // la scheda Bottega c'è solo mentre il master la tiene aperta
       ...(bottegaAperta() || S.tab === 'bottega' ? [['bottega', 'Bottega', 0, 'bottega']] : []), ['dadi', 'Dadi', 0, 'dado'], ['opzioni', 'Altro', 0, 'ingranaggio']];
+  // il falò si apre da Avventure (o da Eventi): in basso resta accesa quella scheda
+  const attiva = S.tab === 'falo' ? (m ? 'eventi' : 'avventure') : S.tab;
   let corpo = '';
-  if (S.tab === 'mappa') corpo = tabMappa();
+  if (S.tab === 'falo' && (m || mio)) corpo = tabFalo(mio);
+  else if (S.tab === 'mappa') corpo = tabMappa();
   else if (S.tab === 'editor' && m) corpo = E.vistaEditor(editorDungeon());
   else if (S.tab === 'dungeon' && (m || mio)) corpo = tabDungeon(mio);
   else if (m) {
@@ -417,7 +424,7 @@ function vistaCampagna() {
   }
   return `
   ${barra(S.c.name, '#/')}
-  <nav class="tabs">${tabs.map(([k, l, n, i]) => `<button class="${S.tab === k ? 'attivo' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-act="vai" data-to="#/c/${S.c.id}/${k}"><span class="tab-ic">${ic(i)}${n ? `<span class="badge">${n}</span>` : ''}</span>${l}</button>`).join('')}</nav>
+  <nav class="tabs">${tabs.map(([k, l, n, i]) => `<button class="${attiva === k ? 'attivo' : ''}" ${attiva === k ? 'aria-current="page"' : ''} data-act="vai" data-to="#/c/${S.c.id}/${k}"><span class="tab-ic">${ic(i)}${n ? `<span class="badge">${n}</span>` : ''}</span>${l}</button>`).join('')}</nav>
   ${['avventure', 'eventi'].includes(S.tab) ? vedutaCampagna() : ''}
   ${corpo}`;
 }
@@ -488,6 +495,7 @@ function tabAvventure(eroe) {
     <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/bottega">Entra</button></div>` : ''}
   ${dungeonAperto() ? `<div class="box pergamena row spread"><span>${ic('fiamma')} <b>${esc(S.dungeon.nome)}</b> è aperto: ${mosseRimaste(eroe) ? `oggi hai ancora ${mosseRimaste(eroe)} ${mosseRimaste(eroe) === 1 ? 'mossa' : 'mosse'}` : 'per oggi hai finito le mosse'}.</span>
     <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/dungeon">Entra</button></div>` : ''}
+  ${boxFalo()}
   ${boxMinigioco(eroe)}
   ${debug() ? `<div class="box pergamena"><h2 style="margin-top:0">Dungeon · DEBUG</h2>
     <p class="small">Apre un dungeon pronto nella campagna (senza notifiche) o ridà le mosse di oggi.</p>
@@ -500,6 +508,69 @@ function tabAvventure(eroe) {
   ${debug() ? Object.keys(MINIGIOCHI).map((g) => boxMinigioco(eroe, g)).join('') : ''}
   ${attesa.length ? attesa.map((e) => cardEventoGiocatore(e)).join('') : `<div class="box vuoto-stato">${ic('pergamena')}Nessuna nuova avventura per ora.<br>Il master ti scriverà presto…</div>`}
   ${altri.length ? `<h2>Il tuo diario</h2>${altri.map((e) => cardEventoGiocatore(e)).join('')}` : ''}`;
+}
+
+// ---- Falò: gli eroi (e il master) si scrivono; gli eroi si regalano gemme, cibo, bombe e oggetti ----
+// Tutto passa dal server (falo_scrivi, falo_dona). L'ultimo messaggio visto resta nel telefono, per contare i nuovi.
+const CONTATI_FALO = { gemme: ['gemme', 'gemma', 'gemme'], spuntino: ['spuntini', 'spuntino', 'spuntini'], pasto: ['pasti', 'pasto', 'pasti'], bomba: ['bombe', 'bomba', 'bombe'] }; // campo, uno, tanti
+const nomeDono = (cosa, n) => (cosa in CONTATI_FALO ? `${n} ${CONTATI_FALO[cosa][n === 1 ? 1 : 2]}` : cosa);
+const bozzaFalo = () => (S.faloBozza ||= { testo: '', a: '', cosa: 'gemme', quanti: '1', nota: '' });
+const faloVisto = () => localStorage.getItem('falo-visto-' + S.c.id) || '';
+const mioFalo = (x) => (isMaster() ? !x.hero_id : x.hero_id === mioEroe()?.id);
+const faloNuovi = () => { const v = faloVisto(); return S.falo.filter((x) => x.created_at > v && !mioFalo(x)).length; };
+const nomeFalo = (x) => (x.hero_id ? eroeDi(x.hero_id)?.name || 'Un eroe' : 'Il master');
+const avvisaFalo = (id) => sb.functions.invoke('notifica', { body: { action: 'falo', id } }).catch((e) => console.warn('notifica non inviata', e));
+
+// l'invito a sedersi, in Avventure e in Eventi
+function boxFalo() {
+  const n = faloNuovi(), u = S.falo[0];
+  const ultimo = !u ? 'Il fuoco è acceso: scrivi ai compagni o fai un dono.'
+    : u.dono ? `${esc(nomeFalo(u))} ha fatto un dono a ${esc(eroeDi(u.a_hero_id)?.name || 'un eroe')}.`
+      : `<b>${esc(nomeFalo(u))}:</b> «${esc(u.testo.length > 70 ? u.testo.slice(0, 70) + '…' : u.testo)}»`;
+  return `<div class="box pergamena row spread invito-falo"><span>${ic('fiamma')} <b>Il falò</b>${n ? ` <span class="stato risposto">${n} ${n === 1 ? 'nuovo' : 'nuovi'}</span>` : ''}<br><span class="small">${ultimo}</span></span>
+    <button class="mini" data-act="vai" data-to="#/c/${S.c.id}/falo">Siediti</button></div>`;
+}
+
+function tabFalo(eroe) {
+  const m = isMaster(), b = bozzaFalo(), visto = faloVisto();
+  // metà eroi per lato, tutti rivolti al fuoco
+  const meta = Math.ceil(S.eroi.length / 2), lato = (l) => l.map((h) => `<span>${spriteEroe(h)}</span>`).join('');
+  const scenaFalo = `<div class="scena-falo ${paesaggio(terrenoGruppo(), 'notte', 100, 58)}" role="img" aria-label="Gli eroi attorno al falò">
+    <div class="lato">${lato(S.eroi.slice(0, meta))}</div><div class="fuoco">${[0, 1, 2].map((i) => disegnino('falo' + i)).join('')}</div><div class="lato destra">${lato(S.eroi.slice(meta))}</div></div>`;
+  const riga = (x) => {
+    const chi = eroeDi(x.hero_id), togli = !x.dono && (m || mioFalo(x));
+    return `<div class="voce-falo ${x.created_at > visto && !mioFalo(x) ? 'nuova' : ''} ${x.dono ? 'dono' : ''}">
+      <span class="faccia">${chi ? spriteEroe(chi, 1) : ic('pergamena')}</span>
+      <div class="grow"><div class="small"><b>${esc(nomeFalo(x))}</b> <span class="muted">· ${quando(x.created_at)}</span></div>
+        ${x.dono ? `<div>Regala a <b>${esc(eroeDi(x.a_hero_id)?.name || 'un eroe')}</b> ${chipsEffetti(x.dono)}</div>` : ''}
+        ${x.testo ? `<p class="testo">${esc(x.testo)}</p>` : ''}</div>
+      ${togli ? `<button class="mini secondario" data-act="falo-togli" data-id="${x.id}" aria-label="Togli il messaggio">✕</button>` : ''}</div>`;
+  };
+  const html = `${scenaFalo}
+  <div class="box pergamena"><h2 style="margin-top:0">${ic('fiamma')} Il falò</h2>
+    <label for="falo-testo">${m ? 'Scrivi agli eroi come master' : `Cosa dice ${esc(eroe.name)}?`}</label>
+    <textarea id="falo-testo" data-bind="falo.testo" maxlength="300" style="min-height:70px" placeholder="${m ? 'Una voce dal buio racconta…' : 'Racconta, chiedi, prendi in giro…'}">${esc(b.testo)}</textarea>
+    <button class="full" style="margin-top:8px" data-act="falo-scrivi">Scrivi al falò</button></div>
+  ${m ? '' : boxDono(eroe, b)}
+  <div class="box pergamena">${S.falo.map(riga).join('') || '<p class="muted">Nessuno ha ancora parlato. Rompi il ghiaccio!</p>'}</div>`;
+  if (S.falo[0]) localStorage.setItem('falo-visto-' + S.c.id, S.falo[0].created_at);
+  return html;
+}
+
+function boxDono(eroe, b) {
+  const altri = S.eroi.filter((h) => h.id !== eroe.id);
+  if (!altri.length) return '<div class="box pergamena small">Quando arriverà un altro eroe potrai fargli un dono.</div>';
+  const cose = [...Object.keys(CONTATI_FALO).filter((k) => eroe[CONTATI_FALO[k][0]] > 0).map((k) => [k, `${CONTATI_FALO[k][2][0].toUpperCase()}${CONTATI_FALO[k][2].slice(1)} (ne hai ${eroe[CONTATI_FALO[k][0]]})`]),
+    ...[...new Set(eroe.oggetti)].map((o) => [o, o])];
+  if (!altri.some((h) => h.id === b.a)) b.a = altri[0].id;
+  if (!cose.some(([k]) => k === b.cosa)) b.cosa = cose[0]?.[0] || 'gemme';
+  const opzioni = (l, v) => l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  return `<div class="box pergamena"><h2 style="margin-top:0">${ic('scrigno')} Fai un dono</h2>
+    ${cose.length ? `<label for="dono-a">A chi</label><select id="dono-a" data-bind="falo.a">${opzioni(altri.map((h) => [h.id, h.name]), b.a)}</select>
+    <label for="dono-cosa">Che cosa</label><div class="row"><select id="dono-cosa" class="grow" data-bind="falo.cosa" data-rerender="1">${opzioni(cose, b.cosa)}</select>
+    ${b.cosa in CONTATI_FALO ? `<input data-bind="falo.quanti" type="number" inputmode="numeric" min="1" max="${eroe[CONTATI_FALO[b.cosa][0]]}" value="${esc(b.quanti)}" aria-label="Quanti" style="width:5em">` : ''}</div>
+    <label for="dono-nota">Due parole (facoltative)</label><input id="dono-nota" data-bind="falo.nota" maxlength="300" value="${esc(b.nota)}" placeholder="Ti servirà più che a me">
+    <button class="full oro" style="margin-top:10px" data-act="falo-dona">Regala</button>` : '<p class="small muted">Non hai niente da regalare, per ora.</p>'}</div>`;
 }
 
 // ---- Minigioco del giorno: il terreno della casella del gruppo decide il gioco (data.js TERRENI) ----
@@ -678,8 +749,9 @@ function schedaEroe(h, modificabile) {
     <div class="row spread barra-vita"><div class="risorse">${pips(h.energie, h.energie_max, energia)}</div>${piuMeno('energie', 'spendi energia', 'recupera energia')}</div>
     <div class="attributi" style="margin:12px 0">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<div class="attributo">${ic(ICONE_ATTRIBUTI[k])}<div class="n">${h[k]}</div><div class="l">${a.nome}</div></div>`).join('')}</div>
     <p class="small speciale">${ic('scintilla')} <span>${esc(st?.speciale || '')}</span></p>
-    ${ctl('gemme', `${ic('gemma')} Gemme`, h.gemme)}
-    ${ctl('chiavi', `${ic('chiave')} Chiavi`, h.chiavi)}
+    ${ctl('gemme', `${ic('gemma')} Gemme`, h.gemme, isMaster())}
+    ${ctl('chiavi', `${ic('chiave')} Chiavi`, h.chiavi, isMaster())}
+    ${isMaster() || !modificabile ? '' : `<p class="small muted">Gemme e chiavi le cambiano solo il gioco e il master. Per regalare gemme a un compagno vai al <button class="link" style="padding:0" data-act="vai" data-to="#/c/${S.c.id}/falo">falò</button>.</p>`}
     ${ctl('spuntini', `${ic('mela')} Spuntini <span class="muted small">(+1♥ +1✦)</span>`, h.spuntini)}
     ${ctl('pasti', `${ic('carne')} Pasti <span class="muted small">(+3♥ +3✦)</span>`, h.pasti)}
     ${ctl('bombe', `${ic('bomba')} Bombe`, h.bombe ?? 0)}
@@ -1169,6 +1241,7 @@ function tabEventiMaster() {
   const ris = S.eventi.filter((e) => e.stato === 'risolto').slice(0, 15);
   return `
   ${S.eroi.length ? `<button class="full oro" data-act="nuovo-evento">+ Nuovo evento</button>` : `<div class="box">Nessun eroe ancora. Condividi il codice <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b> con i tuoi amici: lo trovi anche in ⚙.</div>`}
+  ${S.eroi.length ? boxFalo() : ''}
   ${risp.length ? `<h2>Da risolvere (${risp.length})</h2>${risp.map(cardRisolvi).join('')}` : ''}
   ${att.length ? `<h2>In attesa di risposta (${att.length})</h2>${att.map((e) => cardEventoMaster(e)).join('')}` : ''}
   ${ris.length ? `<h2>Conclusi di recente</h2>${ris.map((e) => cardEventoMaster(e)).join('')}` : ''}
@@ -1314,6 +1387,7 @@ function tabDiario() {
   const vecchi = dal ? risolti.filter((e) => e.resolved_at <= dal) : [];
   const giocate = S.minigiochi.filter((g) => g.stato === 'fine' && (!dal || g.created_at > dal));
   const spese = S.acquisti.filter((x) => !dal || x.created_at > dal);
+  const doni = S.falo.filter((x) => x.dono && (!dal || x.created_at > dal));
   const dmosse = S.mosseDungeon.filter((x) => x.hero_id && (!dal || x.created_at > dal));
   const riga = (e) => {
     const h = eroeDi(e.hero_id);
@@ -1332,6 +1406,8 @@ function tabDiario() {
       `<div class="stat"><span class="nome small">${esc(eroeDi(g.hero_id)?.name)} · ${MINIGIOCHI[g.gioco].nome} · ${quando(g.created_at)}</span><span>${Object.keys(g.premio).length ? chipsEffetti(g.premio) : '<span class="small muted">niente</span>'}</span></div>`).join('')}</div>` : ''}
     ${spese.length ? `<h2>Bottega${dal ? ' dall\'ultima sessione' : ''} (${spese.length})</h2><div class="box">${spese.map((x) =>
       `<div class="stat"><span class="nome small">${esc(eroeDi(x.hero_id)?.name)} · ${descrizioneAcquisto(x)} · ${quando(x.created_at)}</span>${x.tipo === 'vendita' ? `<span class="chip pos">${ic('gemma')} +${x.prezzo}</span>` : x.tipo === 'scambio' ? `<span class="chip pos">${ic('scintilla')} 5 curiosità</span>` : `<span class="chip neg">${ic('gemma')} −${x.prezzo}</span>`}</div>`).join('')}</div>` : ''}
+    ${doni.length ? `<h2>Doni al falò${dal ? ' dall\'ultima sessione' : ''} (${doni.length})</h2><div class="box">${doni.map((x) =>
+      `<div class="stat"><span class="nome small">${esc(nomeFalo(x))} a ${esc(eroeDi(x.a_hero_id)?.name || 'un eroe')} · ${quando(x.created_at)}</span><span>${chipsEffetti(x.dono)}</span></div>`).join('')}</div>` : ''}
     ${dmosse.length ? `<h2>Dungeon${dal ? ' dall\'ultima sessione' : ''} (${dmosse.length})</h2><details class="box"><summary class="small">Tutte le mosse</summary>${dmosse.map((x) =>
       `<p class="small">${quando(x.created_at)}${x.dadi?.length ? ` [${x.dadi.join(' ')}]` : ''} · ${esc(x.testo)}</p>`).join('')}</details>` : ''}`;
 }
@@ -1416,7 +1492,7 @@ function chiudiDialog() { document.getElementById('dialog')?.remove(); }
 // ---------- binding per gli editor ----------
 function leggiPath(path) {
   const [radice, ...parti] = path.split('.');
-  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : radice === 'libere' ? S.libere : S.risolvi;
+  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : radice === 'libere' ? S.libere : radice === 'falo' ? bozzaFalo() : S.risolvi;
   for (const p of parti.slice(0, -1)) o = o[p];
   return [o, parti[parti.length - 1]];
 }
@@ -1471,6 +1547,40 @@ const azioni = {
   authMode: () => { S.authMode = S.authMode === 'login' ? 'registrati' : 'login'; render(); },
   esci: async () => { S.authMode = 'login'; await sb.auth.signOut(); },
   'chiudi-dialog': () => chiudiDialog(),
+  'falo-scrivi': async (el) => {
+    const b = bozzaFalo();
+    if (!b.testo.trim()) return toast('Scrivi qualcosa ai compagni', true);
+    el.disabled = true;
+    const { data, error } = await sb.rpc('falo_scrivi', { p_campaign: S.c.id, p_testo: b.testo.trim() });
+    if (error) { el.disabled = false; return errore(error); }
+    b.testo = '';
+    avvisaFalo(data);
+    await caricaDatiCampagna(); render();
+  },
+  'falo-dona': async (el) => {
+    const h = mioEroe(), b = bozzaFalo(), { a, cosa, quanti } = b, n = cosa in CONTATI_FALO ? parseInt(quanti, 10) : 1;
+    const chi = eroeDi(a)?.name, che = nomeDono(cosa, n);
+    if (!(n >= 1)) return toast('Scegli quanto regalare', true);
+    if (cosa in CONTATI_FALO && n > h[CONTATI_FALO[cosa][0]]) return toast('Non ne hai abbastanza', true);
+    // se si cambia il dono dopo il primo tocco, la conferma riparte da capo
+    const firma = [a, cosa, n].join('|');
+    if (el.dataset.firma !== firma) el.classList.remove('armato');
+    el.dataset.firma = firma;
+    if (!confermato(el, `Tocca di nuovo per regalare ${che} a ${chi}`)) return;
+    el.disabled = true;
+    const { data, error } = await sb.rpc('falo_dona', { p_hero: h.id, p_a: a, p_cosa: cosa, p_quanti: n, p_testo: b.nota.trim() });
+    if (error) { errore(error); await caricaDatiCampagna(); return render(); }
+    S.faloBozza = { ...b, cosa: 'gemme', quanti: '1', nota: '' };
+    avvisaFalo(data);
+    await caricaDatiCampagna(); render();
+    toast(`Hai regalato ${che} a ${chi}!`);
+  },
+  'falo-togli': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per togliere il messaggio')) return;
+    const { error } = await sb.rpc('falo_togli', { p_id: el.dataset.id });
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render();
+  },
   'dado-campo': (el) => {
     const f = el.closest('form');
     if (el.dataset.lista === 'NOMI') f.nome.value = pick(D.NOMI);

@@ -141,7 +141,7 @@ Tutte le tabelle hanno la sicurezza per riga (RLS). Le regole di gioco stanno in
 | `push_subscriptions` | dispositivi iscritti alle notifiche |
 | `app_secrets` | chiavi VAPID e segreto del cron: le legge solo il server |
 
-Il trigger `blocca_campi_eroe` impedisce al giocatore di cambiare dall'app nome, stirpe, attributi, massimi, frammenti, segni e borsa, che solo il master può modificare. Cuori, gemme, oggetti e simili restano invece modificabili dal giocatore, per comodità al tavolo.
+Il trigger `blocca_campi_eroe` impedisce al giocatore di cambiare dall'app nome, stirpe, attributi, massimi, frammenti, segni e borsa, che solo il master può modificare. Il trigger `blocca_gemme_chiavi` fa lo stesso per gemme e chiavi: le cambiano le funzioni del gioco e il master. Cuori, cibo, oggetti e simili restano invece modificabili dal giocatore, per comodità al tavolo.
 
 ### Funzioni chiamate dall'app (RPC)
 | Funzione | Chi | Cosa fa |
@@ -299,4 +299,4 @@ Lo stesso vale per il gioco da tavolo di partenza: stirpi, oggetti speciali, tes
 - **Contrattacco della bestia**: si calcola solo al primo attacco successivo.
 - **Più eroi per giocatore**: se un giocatore ne ha più di uno nella stessa campagna, l'app usa il primo.
 - **Lettura dei voti**: l'app legge tutti i voti della campagna e filtra quelli della strada aperta, il che va bene finché le votazioni sono poche.
-- **Fiducia nel giocatore**: può modificare dall'app cuori, gemme, oggetti e curiosità del proprio eroe, per comodità al tavolo.
+- **Fiducia nel giocatore**: può modificare dall'app cuori, energie, cibo, bombe, oggetti e curiosità del proprio eroe, per comodità al tavolo. Gemme e chiavi no.

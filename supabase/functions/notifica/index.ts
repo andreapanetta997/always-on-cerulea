@@ -121,6 +121,35 @@ Deno.serve(async (req) => {
       return json({ inviate });
     }
 
+    // Falò: lo chiama l'app di chi ha scritto o donato, una volta sola per voce. Un dono avvisa chi lo riceve;
+    // un messaggio avvisa tutti, ma solo se il falò taceva da 10 minuti (una chiacchierata non fa squillare ogni riga).
+    if (body.action === "falo") {
+      const { data: f } = await admin.from("falo").select("*, campaigns(master_id, name)").eq("id", body.id).maybeSingle();
+      if (!f || f.avvisato) return json({ inviate: 0 });
+      const { data: eroi } = await admin.from("heroes").select("id, name, player_id").eq("campaign_id", f.campaign_id);
+      const autore = (eroi ?? []).find((h) => h.id === f.hero_id);
+      if ((f.hero_id ? autore?.player_id : f.campaigns.master_id) !== me) return json({ error: "non autorizzato" }, 403);
+      const { data: presa } = await admin.from("falo").update({ avvisato: true }).eq("id", f.id).eq("avvisato", false).select("id");
+      if (!presa?.length) return json({ inviate: 0 });
+      const nome = autore?.name ?? "Il master", url = `/#/c/${f.campaign_id}/falo`;
+      if (f.dono) {
+        const chi = (eroi ?? []).find((h) => h.id === f.a_hero_id);
+        if (!chi) return json({ inviate: 0 });
+        const NOMI: Record<string, [string, string]> = { gemme: ["gemma", "gemme"], spuntini: ["spuntino", "spuntini"], pasti: ["pasto", "pasti"], bombe: ["bomba", "bombe"] };
+        const [k, v] = Object.entries(f.dono)[0];
+        const cosa = k === "oggetti_add" ? (v as string[])[0] : `${v} ${NOMI[k]?.[v === 1 ? 0 : 1] ?? k}`;
+        return json({ inviate: await invia(chi.player_id, { title: `🎁 Un dono da ${nome}`, body: `Per ${chi.name}: ${cosa}.${f.testo ? ` «${f.testo.slice(0, 100)}»` : ""}`, url }) });
+      }
+      const { count } = await admin.from("falo").select("id", { count: "exact", head: true }).eq("campaign_id", f.campaign_id).is("dono", null)
+        .lt("created_at", f.created_at).gte("created_at", new Date(Date.parse(f.created_at) - 10 * 60e3).toISOString());
+      if (count) return json({ inviate: 0 });
+      let inviate = 0;
+      for (const p of new Set([f.campaigns.master_id, ...(eroi ?? []).map((h) => h.player_id)])) {
+        if (p !== me) inviate += await invia(p, { title: `🔥 ${nome} al falò`, body: `${f.campaigns.name}: ${f.testo.slice(0, 140)}`, url });
+      }
+      return json({ inviate });
+    }
+
     // Strada, bestia, bottega, saldi o dungeon: lo chiama il master, avvisa tutti i giocatori della campagna
     if (body.action === "gruppo") {
       const { data: c } = await admin.from("campaigns").select("master_id, name").eq("id", body.campaign_id).single();

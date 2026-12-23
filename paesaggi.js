@@ -347,6 +347,27 @@ const DISEGNINI = {
     }
   }],
 };
+// falò: tre fotogrammi della stessa fiamma, con pietre e ceppi in basso
+for (let f = 0; f < 3; f++) DISEGNINI['falo' + f] = [44, 50, ({ masso, p }) => {
+  for (const [x, y, r] of [[8, 45, 5], [36, 45, 5], [16, 48, 5], [28, 48, 5], [22, 49, 5]]) masso(x, y, r);
+  for (let i = 0; i < 26; i++) for (let k = 0; k < 4; k++) { // due ceppi incrociati
+    const c = ['#d8a060', '#a06838', '#6a4028', '#3a2218'][k], y = Math.round(i * 0.3);
+    p(9 + i, 34 + y + k, c); p(35 - i, 34 + y + k, c);
+  }
+  // tre lingue di fuoco [centro, base, altezza, larghezza]: più si è dentro, più è chiaro
+  for (const [cx, base, alta, larga, fase] of [[14, 38, 20, 6, 2], [30, 38, 23, 6, 4], [22, 41, 37, 11, 0]]) {
+    const h = alta + [0, 3, -2][(f + fase) % 3];
+    for (let y = 0; y < h; y++) {
+      const t = y / h, onda = Math.sin(y * 0.33 + f * 2.1 + fase) * 2.6 * t, semi = larga * Math.sqrt(Math.min(1, (y + 3) / 9)) * (1 - t) ** 0.75;
+      for (let x = Math.floor(cx - larga - 4); x <= cx + larga + 4; x++) {
+        const d = Math.abs(x + 0.5 - cx - onda) / Math.max(semi, 0.01) + t * 0.35;
+        if (Math.abs(x + 0.5 - cx - onda) > semi) continue;
+        p(x, base - y, d < 0.3 ? '#fffbe0' : d < 0.52 ? '#ffe878' : d < 0.76 ? '#ffb838' : d < 1 ? '#f47a28' : '#d23a2c');
+      }
+    }
+  }
+  for (const [x, y] of [[[10, 12], [33, 6], [27, 2]], [[12, 7], [35, 11], [18, 2]], [[8, 16], [31, 3], [36, 15]]][f]) { p(x, y, '#ffe878'); p(x, y + 1, '#f47a28'); }
+}];
 const immagini = {};
 export function disegnino(nome) {
   if (!immagini[nome]) {
