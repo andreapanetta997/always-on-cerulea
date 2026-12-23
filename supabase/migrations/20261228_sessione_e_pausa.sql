@@ -6,7 +6,7 @@
 -- 2) Un eroe in pausa non conta nei voti, nell'obiettivo di gruppo e nei
 --    contrattacchi della bestia.
 -- Ridefinisce gioca_minigioco, vota_strada, _aggiorna_bestia e
--- attacca_bestia. Va dopo 20261226. Poi ripubblicare la funzione notifica.
+-- attacca_bestia. Va dopo 20261227. Poi ripubblicare la funzione notifica.
 -- =====================================================================
 
 -- ============================ PROSSIMA SESSIONE ============================
