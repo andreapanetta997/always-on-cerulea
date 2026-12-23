@@ -565,6 +565,17 @@ h2 svg.ic, h3 svg.ic, .targa svg.ic { margin-right: 3px; }
 .fila span:nth-child(4) .sprite { animation-delay: -.3s; }
 @keyframes respira { to { transform: scaleY(.96875); } }
 
+/* ---- Prossima sessione, riassunto, pausa ---- */
+.sessione .quando { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 22px; }
+.sessione .conto { font-family: var(--pixel); color: #8a4a10; }
+.sessione .presenza { margin: 10px 0; gap: 8px; flex-wrap: nowrap; }
+.sessione .presenza button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.sessione .presenza svg.ic { display: block; margin: 0 auto 4px; }
+.sessione .stack { margin-top: 12px; }
+.fatto { display: flex; gap: 8px; align-items: flex-start; }
+.fatto svg.ic { flex: none; margin-top: 3px; }
+.nome-eroe .stato { display: inline-block; margin-top: 4px; text-shadow: none; }
+
 /* Falò: gli eroi seduti ai due lati del fuoco, poi messaggi e doni */
 .scena-falo { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 200px; margin: -6px -14px 0; padding-bottom: 18px; overflow: clip; box-shadow: inset 0 0 0 200px rgba(12, 14, 44, .28); }
 .scena-falo::before { content: ''; position: absolute; left: 50%; bottom: -50px; width: 420px; height: 240px; translate: -50% 0; background: radial-gradient(closest-side, rgba(255, 170, 70, .6), rgba(255, 130, 50, .22) 55%, transparent); animation: bagliore 1.1s steps(3) infinite alternate; }

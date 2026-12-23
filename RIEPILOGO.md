@@ -266,3 +266,11 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - Il giocatore può togliere, usare, vendere e regalare le sue cose, ma non aggiungere oggetti, cibo, bombe o curiosità: prima poteva scriversi un oggetto e venderlo in bottega. Le aggiunte le fanno il gioco e il master (scheda Eroi).
 - Usare una bottiglia piena lascia ancora la bottiglia vuota. Cuori ed energie restano liberi.
 - **Migrazione:** `supabase/migrations/20261229_solo_togliere.sql` (trigger `blocca_aggiunte_eroe`).
+
+## Prossima sessione ed eroe in pausa (23/12/2026)
+
+- **Prossima sessione:** il master la fissa da Eventi (`fissa_sessione`, tabella `sessioni`: una riga per campagna, data e nota). Tutti vedono data e conto alla rovescia in Avventure e in Home; i giocatori rispondono Ci sono / Forse / Non posso (`rispondi_sessione`, tabella `presenze`). La risposta vale per la data in cui è stata data: se il master sposta la sessione si richiede a tutti. Notifica: Edge Function `notifica`, azione `gruppo`, tipo `sessione`.
+- **Riassunto per tutti** (`riassunto_campagna`, scheda nascosta `#/c/<id>/riassunto`): scenari conclusi, strade, bestie, dungeon, tesoro, minigiochi, curiosità e acquisti dall'ultima sessione. Lo prepara il server perché i giocatori non leggono gli eventi dei compagni. Il master toglie un evento segreto dal Diario ("Nel riassunto del gruppo", `events.fuori_riassunto`).
+- **"Inizia nuova sessione"** (`inizia_sessione`) apre il riassunto: per 12 ore racconta il periodo appena chiuso (`campaigns.sessione_prima`), poi riparte. Toglie la data fissata se era quella serata.
+- **Eroe in pausa** (`heroes.pausa_dal`, `metti_in_pausa`): dalla scheda, il giocatore per il suo eroe o il master per tutti. Non conta nei voti, nell'obiettivo di gruppo e nei contrattacchi della bestia, non perde cuori per lei, non riceve il promemoria serale. Intanto non gioca minigiochi, voti e bestia, e non prende i premi di gruppo (il bottino della bestia sì, se l'aveva già colpita). La pausa non vale all'indietro: i giorni già finiti della bestia si contano com'era prima. Se mancava solo lui, la pausa chiude il voto o fa scattare l'obiettivo.
+- **Migrazione:** `supabase/migrations/20261230_sessione_e_pausa.sql` (ridefinisce `gioca_minigioco`, `vota_strada`, `_aggiorna_bestia`, `attacca_bestia`), poi ripubblicare la funzione `notifica`.
