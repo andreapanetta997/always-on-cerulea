@@ -26,6 +26,7 @@ const S = {
   tab: null,
   editor: null,          // bozza nuovo evento (master)
   risolvi: {},           // bozze di risoluzione per evento
+  libere: {},            // risposte libere che il giocatore sta scrivendo, per evento
   authMode: 'login',
   dadi: { mod: 0, ultimo: null },
   canale: null,
@@ -39,10 +40,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const d4 = () => 1 + Math.floor(Math.random() * 4);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Bozze del master (editor e verdetti) nel telefono: iOS può ricaricare l'app se si passa ad altro
+// Bozze (editor e verdetti del master, risposte libere del giocatore) nel telefono: iOS può ricaricare l'app se si passa ad altro
 const bozza = {
   chiave: () => S.c && 'bozza-' + S.c.id,
-  salva() { if (!S.c) return; const v = { editor: S.editor, risolvi: S.risolvi }; localStorage.setItem(this.chiave(), JSON.stringify(v)); },
+  salva() { if (!S.c) return; const v = { editor: S.editor, risolvi: S.risolvi, libere: S.libere }; localStorage.setItem(this.chiave(), JSON.stringify(v)); },
   leggi() { try { return S.c && JSON.parse(localStorage.getItem(this.chiave()) || 'null'); } catch { return null; } },
 };
 // Doppio tocco per le azioni che non si annullano: il primo arma il tasto (per 4 s), il secondo conferma
@@ -159,7 +160,7 @@ async function caricaCampagne() {
 async function apriCampagna(id) {
   const { data: c, error } = await sb.from('campaigns').select('*').eq('id', id).maybeSingle();
   if (error || !c) { toast('Campagna non trovata', true); S.c = null; return; }
-  S.c = c; S.editor = null; S.risolvi = bozza.leggi()?.risolvi || {};
+  S.c = c; S.editor = null; S.risolvi = bozza.leggi()?.risolvi || {}; S.libere = bozza.leggi()?.libere || {};
   await caricaDatiCampagna();
   if (S.canale) sb.removeChannel(S.canale);
   S.canale = sb.channel('c-' + id)
@@ -230,11 +231,14 @@ function aggiornaLive() {
   liveT = setTimeout(async () => {
     if (!S.c) return;
     await caricaDatiCampagna();
-    // non ridisegnare mentre il master sta scrivendo un evento o qualcuno sta scrivendo
-    const scrivendo = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-    if (S.editor || scrivendo || S.pescaAttiva || S.tab === 'editor') { S.daRidisegnare = true; return; }
-    render();
+    ridisegnaSeLibero();
   }, 400);
+}
+const staScrivendo = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+// non ridisegnare mentre il master sta scrivendo un evento o qualcuno sta scrivendo: lo farà focusout
+function ridisegnaSeLibero() {
+  if (S.editor || staScrivendo() || S.pescaAttiva || S.tab === 'editor') { S.daRidisegnare = true; return; }
+  render();
 }
 
 // ---------- render ----------
@@ -607,7 +611,7 @@ function cardEventoGiocatore(e) {
       ${e.opzioni.map((o, i) => `<button class="opzione" data-act="scegli" data-ev="${e.id}" data-i="${i}">
         <span>▶ ${esc(o.testo)}</span>${o.attributo ? `<span class="tag">${ic('dado')} ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</button>`).join('')}
       ${e.risposta_libera ? `<label for="libero-${e.id}">${e.opzioni.length ? 'Oppure scrivi tu cosa fai' : 'Cosa fai?'}</label>
-        <textarea id="libero-${e.id}" placeholder="Descrivi l'azione del tuo eroe…"></textarea>
+        <textarea id="libero-${e.id}" data-bind="libere.${e.id}" placeholder="Descrivi l'azione del tuo eroe…">${esc(S.libere[e.id])}</textarea>
         <button class="secondario full" style="margin-top:8px" data-act="rispondi-libero" data-ev="${e.id}">Invia al master</button>` : ''}
     </div>`;
   }
@@ -636,6 +640,7 @@ async function scegli(evId, i, testo) {
   }
   const { data, error } = await sb.rpc('rispondi_evento', { p_event: evId, p_scelta: i, p_testo: testo || null });
   if (error) { strato?.remove(); chiudiDialog(); render(); return errore(error); }
+  delete S.libere[evId]; bozza.salva();
   notifica(evId, 'risposta');
   dialog(`
     <h3>${esc(opt ? opt.testo : 'La tua scelta')}</h3>
@@ -1411,7 +1416,7 @@ function chiudiDialog() { document.getElementById('dialog')?.remove(); }
 // ---------- binding per gli editor ----------
 function leggiPath(path) {
   const [radice, ...parti] = path.split('.');
-  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : S.risolvi;
+  let o = radice === 'editor' ? S.editor : radice === 'articolo' ? S.articolo : radice === 'libere' ? S.libere : S.risolvi;
   for (const p of parti.slice(0, -1)) o = o[p];
   return [o, parti[parti.length - 1]];
 }
@@ -1453,12 +1458,12 @@ document.addEventListener('change', async (ev) => {
     S.c.collezionista = el.checked; toast(el.checked ? 'Il collezionista è in città' : 'Collezionista spento: le curiosità le gestisci tu');
   }
 });
-document.addEventListener('focusout', () => {
-  setTimeout(() => {
-    const att = document.activeElement;
-    if (S.daRidisegnare && !S.editor && !(att && ['INPUT', 'TEXTAREA', 'SELECT'].includes(att.tagName))) render();
-  }, 50);
-});
+// il ridisegno rimandato aspetta che il dito si alzi: altrimenti il bottone toccato sparirebbe prima del click
+let premuto = false;
+const recuperaRidisegno = () => setTimeout(() => { if (S.daRidisegnare && !premuto && !S.editor && !staScrivendo()) render(); }, 50);
+document.addEventListener('pointerdown', () => { premuto = true; }, true);
+for (const fine of ['pointerup', 'pointercancel']) document.addEventListener(fine, () => { premuto = false; recuperaRidisegno(); }, true);
+document.addEventListener('focusout', recuperaRidisegno);
 
 // ---------- azioni (click) ----------
 const azioni = {
@@ -1981,5 +1986,5 @@ sb.auth.onAuthStateChange((evento, session) => {
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW', e));
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'visible' && S.c) { await caricaDatiCampagna(); if (!S.editor) render(); }
+  if (document.visibilityState === 'visible' && S.c) { await caricaDatiCampagna(); ridisegnaSeLibero(); }
 });
