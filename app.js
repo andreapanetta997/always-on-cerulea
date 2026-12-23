@@ -25,6 +25,7 @@ const S = {
   eroi: [], profili: {}, eventi: [], segreti: {}, minigiochi: [], prove: {},
   tab: null,
   editor: null,          // bozza nuovo evento (master)
+  programmati: [],       // eventi preparati dal master, non ancora partiti
   risolvi: {},           // bozze di risoluzione per evento
   libere: {},            // risposte libere che il giocatore sta scrivendo, per evento
   authMode: 'login',
@@ -230,7 +231,9 @@ async function caricaDatiCampagna() {
   if (isMaster()) {
     const { data: lib } = await sb.from('dungeoni_master').select('id, nome, def, updated_at').order('updated_at', { ascending: false });
     S.libreriaDungeon = lib || [];
-  }
+    const { data: prog } = await sb.from('eventi_programmati').select('*').eq('campaign_id', id).order('invio', { nullsFirst: false }).order('created_at');
+    S.programmati = prog || [];
+  } else S.programmati = [];
   const pids = [...new Set([S.c.master_id, ...S.eroi.map((h) => h.player_id)])];
   const { data: profs } = await sb.from('profiles').select('id,display_name').in('id', pids);
   S.profili = Object.fromEntries((profs || []).map((p) => [p.id, p.display_name]));
@@ -535,7 +538,7 @@ const NOTA_PAUSA = 'Un eroe in pausa non blocca voti e obiettivo di gruppo, non 
 // ---- Prossima sessione: data, conto alla rovescia, presenze ----
 const ORE = 3600e3, SERATA = 12 * ORE; // dopo 12 ore dall'inizio la serata è finita (come sul server)
 const sessionePassata = (x) => Date.parse(x.quando) + SERATA < Date.now();
-const dataSessione = (iso) => new Date(iso).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dataSessione = (iso) => new Date(iso).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
 function conto(iso) {
   const min = Math.ceil((Date.parse(iso) - Date.now()) / 60e3);
   if (min <= 0) return 'si gioca adesso!';
@@ -549,15 +552,13 @@ const PRESENZE = { si: ['spunta', 'Ci sono'], forse: ['luna', 'Forse'], no: ['cr
 const sessioneViva = () => (S.sessione && !sessionePassata(S.sessione) ? S.sessione : null);
 const presenzaDi = (h) => S.presenze.find((p) => p.hero_id === h.id)?.risposta;
 const sessioneDaConfermare = (h) => +(!!sessioneViva() && Date.parse(S.sessione.quando) > Date.now() && !presenzaDi(h));
-// valore per <input type="datetime-local">, nell'ora del telefono
-const oraLocale = (d) => new Date(d - new Date(d).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
 function boxSessione(eroe) {
   const m = isMaster(), x = sessioneViva(), b = S.sessioneBozza;
   const vaiRiassunto = `<button class="full secondario" data-act="vai" data-to="#/c/${S.c.id}/riassunto">${ic('libro')} Cosa è successo nel frattempo</button>`;
   const titolo = `<h2 style="margin-top:0">${ic('tenda')} Prossima sessione</h2>`;
   if (m && b) return `<div class="box pergamena sessione">${titolo}
-    <form data-form="sessione"><label for="s-quando">Giorno e ora</label>
-      <input id="s-quando" name="quando" type="datetime-local" required min="${oraLocale(Date.now())}" data-bind="sessione.quando" value="${esc(b.quando)}">
+    <form data-form="sessione"><label for="s-quando">Giorno e ora (ora italiana)</label>
+      <input id="s-quando" name="quando" type="datetime-local" required min="${D.isoInRoma(Date.now())}" data-bind="sessione.quando" value="${esc(b.quando)}">
       <label for="s-nota">Nota per il gruppo (facoltativa)</label>
       <input id="s-nota" name="nota" maxlength="120" data-bind="sessione.nota" value="${esc(b.nota)}" placeholder="es. Da Marco, portate i dadi">
       <p class="small muted">I giocatori ricevono una notifica e dicono se ci sono. Se cambi giorno o ora, lo richiediamo a tutti.</p>
@@ -1279,9 +1280,10 @@ function tabEventiMaster() {
   ${boxSessione(null)}
   ${S.eroi.length ? `<button class="full oro" data-act="nuovo-evento">+ Nuovo evento</button>` : `<div class="box">Nessun eroe ancora. Condividi il codice <b class="pixel" style="color:var(--oro)">${esc(S.c.join_code)}</b> con i tuoi amici: lo trovi anche in ⚙.</div>`}
   ${risp.length ? `<h2>Da risolvere (${risp.length})</h2>${risp.map(cardRisolvi).join('')}` : ''}
+  ${S.programmati.length ? `<h2>Preparati (${S.programmati.length})</h2>${S.programmati.map(cardProgrammato).join('')}` : ''}
   ${att.length ? `<h2>In attesa di risposta (${att.length})</h2>${att.map((e) => cardEventoMaster(e)).join('')}` : ''}
   ${ris.length ? `<h2>Conclusi di recente</h2>${ris.map((e) => cardEventoMaster(e)).join('')}` : ''}
-  ${!S.eventi.length && S.eroi.length ? `<div class="box vuoto-stato">${ic('pergamena')}Nessun evento ancora. Manda la prima avventura!</div>` : ''}`;
+  ${!S.eventi.length && !S.programmati.length && S.eroi.length ? `<div class="box vuoto-stato">${ic('pergamena')}Nessun evento ancora. Manda la prima avventura!</div>` : ''}`;
 }
 
 function cardEventoMaster(e) {
@@ -1291,16 +1293,32 @@ function cardEventoMaster(e) {
   return `<div class="box ${e.stato === 'risolto' ? '' : 'evidenza'}">
     <div class="row spread"><div class="evento-luogo">${esc(h?.name)} · ${esc(e.luogo || '')} · ${quando(e.created_at)}</div><span class="stato ${e.stato}">${e.stato.replace('_', ' ').toUpperCase()}</span></div>
     <div class="scenario small">${esc(e.scenario)}</div>
-    ${e.stato === 'in_attesa' ? `<details><summary>Opzioni ed esiti</summary>${e.opzioni.map((o, i) => `<p>▶ ${esc(o.testo)} ${o.attributo ? `<span class="chip">${ic('dado')} ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</p>${riassuntoSegreto(seg[i])}`).join('') || '<p class="muted">Solo risposta libera</p>'}</details>
+    ${e.stato === 'in_attesa' ? `${riassuntoOpzioni(e.opzioni, seg)}
       <div class="row"><button class="mini pericolo" data-act="elimina-evento" data-ev="${e.id}">Annulla evento</button></div>` : ''}
     ${e.stato === 'risolto' ? `<p><b>Scelta:</b> ${esc(scelta ? scelta.testo : e.testo_libero)}</p>${htmlDadi(e.tiro)}${htmlVerdetto(e.tiro)}<p>${esc(e.esito)}</p><div>${chipsEffetti(e.effetti)}</div>` : ''}
+  </div>`;
+}
+
+const riassuntoOpzioni = (opzioni, esiti) => `<details><summary>Opzioni ed esiti</summary>${opzioni.map((o, i) => `<p>▶ ${esc(o.testo)} ${o.attributo ? `<span class="chip">${ic('dado')} ${D.ATTRIBUTI[o.attributo].nome}</span>` : ''}</p>${riassuntoSegreto(esiti[i])}`).join('') || '<p class="muted">Solo risposta libera</p>'}</details>`;
+
+// evento pronto che non è ancora partito: con la data parte da solo, senza data aspetta il master
+function cardProgrammato(p) {
+  const nomi = p.eroi.map((id) => eroeDi(id)?.name).filter(Boolean);
+  return `<div class="box" id="prog-${p.id}">
+    <div class="row spread"><div class="evento-luogo">${esc(nomi.join(', ') || 'Nessun eroe scelto')}${p.luogo ? ` · ${esc(p.luogo)}` : ''}</div><span class="stato ${p.invio ? 'in_attesa' : ''}">${p.invio ? 'PROGRAMMATO' : 'DA PARTE'}</span></div>
+    ${p.invio ? `<p><b>Parte ${esc(D.dataRoma(p.invio))}</b></p>` : ''}
+    <div class="scenario small">${esc(p.scenario)}</div>
+    ${riassuntoOpzioni(p.opzioni, p.esiti)}
+    <div class="row"><button class="mini" data-act="manda-programmato" data-id="${p.id}">Manda ora</button>
+      <button class="mini secondario" data-act="modifica-programmato" data-id="${p.id}">Modifica</button>
+      <button class="mini pericolo" data-act="elimina-programmato" data-id="${p.id}">Elimina</button></div>
   </div>`;
 }
 
 function riassuntoSegreto(s) {
   if (!s) return '';
   if (s.esito) return `<p class="small muted">→ ${esc(s.esito.testo || 'decidi tu')} ${chipsEffetti(s.esito.effetti)}</p>`;
-  if (s.esiti) return ['fallimento', 'parziale', 'successo'].map((f) => `<p class="small muted">${{ fallimento: '1–2', parziale: '3', successo: '4' }[f]} → ${esc(s.esiti[f]?.testo || 'decidi tu')} ${chipsEffetti(s.esiti[f]?.effetti)}</p>`).join('');
+  if (s.esiti) return ['fallimento', 'parziale', 'successo', ...(s.esiti.critico?.testo ? ['critico'] : [])].map((f) => `<p class="small muted">${{ fallimento: '1–2', parziale: '3', successo: '4', critico: 'Due 4' }[f]} → ${esc(s.esiti[f]?.testo || 'decidi tu')} ${chipsEffetti(s.esiti[f]?.effetti)}</p>`).join('');
   return '<p class="small muted">→ decidi tu</p>';
 }
 
@@ -1332,13 +1350,14 @@ function editorEffetti(path, lista) {
 }
 
 const nuovaOpzione = () => ({ testo: '', tipo: 'tiro', attributo: 'forza', esito: { testo: '', effetti: [] },
-  esiti: { fallimento: { testo: '', effetti: [] }, parziale: { testo: '', effetti: [] }, successo: { testo: '', effetti: [] } } });
+  esiti: { fallimento: { testo: '', effetti: [] }, parziale: { testo: '', effetti: [] }, successo: { testo: '', effetti: [] }, critico: { testo: '', effetti: [] } } });
+const nuovoEditor = () => ({ id: null, eroi: [], luogo: '', scenario: '', opzioni: [nuovaOpzione()], risposta_libera: true, quando: 'subito', invio: '' });
 
 function editorEvento() {
   const E = S.editor;
-  const FASCE = [['fallimento', '1–2 · Fallimento'], ['parziale', '3 · Riuscita con un costo'], ['successo', '4 · Riuscita']];
+  const FASCE = [['fallimento', '1–2 · Fallimento'], ['parziale', '3 · Riuscita con un costo'], ['successo', '4 · Riuscita'], ['critico', 'Due 4 · Molto riuscita']];
   return `<div class="box">
-    <div class="row spread"><h2 style="margin:0">Nuovo evento</h2><button class="mini secondario" data-act="annulla-editor">Annulla</button></div>
+    <div class="row spread"><h2 style="margin:0">${E.id ? 'Modifica evento' : 'Nuovo evento'}</h2><button class="mini secondario" data-act="annulla-editor">Annulla</button></div>
     <label for="modello">Modello di partenza</label>
     <div class="row"><select id="modello" class="grow"><option value="">— scegli un esempio —</option>${[...new Set(D.MODELLI.map((m) => m.luogo || 'In viaggio'))].map((l) => `<optgroup label="${esc(l)}">${
       D.MODELLI.map((m, i) => (m.luogo || 'In viaggio') === l ? `<option value="${i}">${esc(m.titolo)}</option>` : '').join('')}</optgroup>`).join('')}</select><button class="mini secondario" data-act="carica-modello">Usa</button></div>
@@ -1362,16 +1381,26 @@ function editorEvento() {
         ${o.tipo === 'tiro' ? `<select data-bind="editor.opzioni.${i}.attributo" class="grow">${Object.entries(D.ATTRIBUTI).map(([k, a]) => `<option value="${k}" ${o.attributo === k ? 'selected' : ''}>${a.nome}</option>`).join('')}</select>` : ''}
       </div>
       ${o.tipo === 'fisso' ? `<div class="esito-editor"><textarea data-bind="editor.opzioni.${i}.esito.testo" placeholder="Cosa succede">${esc(o.esito.testo)}</textarea>${editorEffetti(`editor.opzioni.${i}.esito.effetti`, o.esito.effetti)}</div>` : ''}
-      ${o.tipo === 'tiro' ? FASCE.map(([f, l]) => { const x = o.esiti[f], pieno = x.testo.trim() || x.effetti.length;
-        return `<details class="esito-editor" ${pieno ? 'open' : ''}><summary class="titolo">${l} <span class="muted">· ${pieno ? 'scritto' : 'vuoto: decidi tu dopo il tiro'}</span></summary>
-          <textarea data-bind="editor.opzioni.${i}.esiti.${f}.testo" aria-label="Esito: ${l}" placeholder="Lascia vuoto per decidere tu dopo il tiro" style="min-height:60px">${esc(x.testo)}</textarea>
+      ${o.tipo === 'tiro' ? FASCE.map(([f, l]) => { const x = o.esiti[f], crit = f === 'critico', pieno = x.testo.trim() || x.effetti.length;
+        return `<details class="esito-editor" ${pieno ? 'open' : ''}><summary class="titolo">${l} <span class="muted">· ${pieno ? 'scritto' : crit ? 'vuoto: vale l\'esito del 4' : 'vuoto: decidi tu dopo il tiro'}</span></summary>
+          <textarea data-bind="editor.opzioni.${i}.esiti.${f}.testo" aria-label="Esito: ${l}" placeholder="${crit ? 'Un esito speciale: serve un attributo da almeno 2 dadi' : 'Lascia vuoto per decidere tu dopo il tiro'}" style="min-height:60px">${esc(x.testo)}</textarea>
           ${editorEffetti(`editor.opzioni.${i}.esiti.${f}.effetti`, x.effetti)}</details>`; }).join('') : ''}
       ${o.tipo === 'master' ? '<p class="small muted">Riceverai la scelta e deciderai tu l\'esito.</p>' : ''}
     </div>`).join('')}
     <button class="secondario full" data-act="aggiungi-opzione">+ Aggiungi scelta</button>
     <label class="row" style="margin-top:14px"><input type="checkbox" data-act-change="libera" ${E.risposta_libera ? 'checked' : ''}> Permetti anche una risposta libera (la risolvi tu)</label>
+    <label for="f-quando">Quando lo mandi?</label>
+    <select id="f-quando" data-bind="editor.quando" data-rerender="1">
+      <option value="subito" ${E.quando === 'subito' ? 'selected' : ''}>Subito</option>
+      <option value="programma" ${E.quando === 'programma' ? 'selected' : ''}>Scelgo giorno e ora</option>
+      <option value="parte" ${E.quando === 'parte' ? 'selected' : ''}>Lo tengo da parte</option>
+    </select>
+    ${E.quando === 'programma' ? `<label for="f-invio">Giorno e ora (ora italiana)</label>
+    <input id="f-invio" type="datetime-local" data-bind="editor.invio" min="${D.isoInRoma(Date.now())}" value="${esc(E.invio)}">
+    <p class="small muted">Parte da solo, con la notifica, anche se hai l'app chiusa.</p>` : ''}
+    ${E.quando === 'parte' ? '<p class="small muted">Lo ritrovi tra gli eventi preparati e lo mandi quando vuoi.</p>' : ''}
     <p></p>
-    <button class="full oro" data-act="invia-evento">Invia evento</button>
+    <button class="full oro" data-act="invia-evento">${{ subito: 'Invia evento', programma: 'Programma evento', parte: 'Metti da parte' }[E.quando]}</button>
   </div>`;
 }
 
@@ -1380,7 +1409,7 @@ function opzioneDaModello(o) {
   x.testo = o.testo;
   if (o.attributo) {
     x.tipo = 'tiro'; x.attributo = o.attributo;
-    for (const f of ['fallimento', 'parziale', 'successo']) x.esiti[f] = { testo: o.esiti[f]?.testo || '', effetti: listaEffetti(o.esiti[f]?.effetti) };
+    for (const f of ['fallimento', 'parziale', 'successo', 'critico']) x.esiti[f] = { testo: o.esiti[f]?.testo || '', effetti: listaEffetti(o.esiti[f]?.effetti) };
   } else if (o.esito) {
     x.tipo = 'fisso'; x.esito = { testo: o.esito.testo, effetti: listaEffetti(o.esito.effetti) };
   } else x.tipo = 'master';
@@ -1389,24 +1418,49 @@ function opzioneDaModello(o) {
 
 async function inviaEvento() {
   const E = S.editor;
-  if (!E.eroi.length) return toast('Scegli almeno un eroe', true);
+  if (!E.eroi.length && E.quando !== 'parte') return toast('Scegli almeno un eroe', true);
   if (!E.scenario.trim()) return toast('Scrivi lo scenario', true);
   const opz = E.opzioni.filter((o) => o.testo.trim());
   if (!opz.length && !E.risposta_libera) return toast('Aggiungi una scelta o permetti la risposta libera', true);
+  if (opz.some((o) => o.tipo === 'tiro' && !o.esiti.critico.testo.trim() && o.esiti.critico.effetti.length)) return toast('Racconta cosa succede con due 4, o togli i suoi effetti', true);
+  const invio = E.quando === 'programma' ? D.romaInIso(E.invio) : null;
+  if (E.quando === 'programma' && !invio) return toast('Scegli giorno e ora', true);
+  if (invio && Date.parse(invio) <= Date.now()) return toast('Quell\'ora è già passata: scegline una futura', true);
   const pubbliche = opz.map((o) => ({ testo: o.testo.trim(), attributo: o.tipo === 'tiro' ? o.attributo : null }));
   const segrete = opz.map((o) => o.tipo === 'tiro'
     ? { esiti: Object.fromEntries(Object.entries(o.esiti).map(([f, v]) => [f, { testo: v.testo.trim(), effetti: oggettoEffetti(v.effetti) }])) }
     : o.tipo === 'fisso' ? { esito: { testo: o.esito.testo.trim(), effetti: oggettoEffetti(o.esito.effetti) } } : {});
-  const righe = E.eroi.map((hid) => ({ campaign_id: S.c.id, hero_id: hid, luogo: E.luogo.trim() || null, scenario: E.scenario.trim(), opzioni: pubbliche, risposta_libera: E.risposta_libera }));
-  const { data, error } = await sb.from('events').insert(righe).select('id');
-  if (error) return errore(error);
-  const { error: e2 } = await sb.from('events_segreti').insert(data.map((d) => ({ event_id: d.id, esiti: segrete })));
-  if (e2) return errore(e2);
-  data.forEach((d) => notifica(d.id, 'nuovo'));
+  const base = { campaign_id: S.c.id, luogo: E.luogo.trim() || null, scenario: E.scenario.trim(), opzioni: pubbliche, risposta_libera: E.risposta_libera };
+  let fatto;
+  if (E.id || E.quando !== 'subito') {
+    const riga = { ...base, eroi: E.eroi, esiti: segrete, invio };
+    const { data, error } = E.id
+      ? await sb.from('eventi_programmati').update(riga).eq('id', E.id).select('id')
+      : await sb.from('eventi_programmati').insert(riga).select('id');
+    if (error) return errore(error);
+    if (!data.length) return toast('Questo evento è già partito o è stato eliminato: le modifiche non sono salvate', true);
+    if (E.quando === 'subito') { if (!await mandaProgrammato(E.id)) return; fatto = 'Evento inviato!'; }
+    else fatto = invio ? `Evento programmato: parte ${D.dataRoma(invio)}` : 'Evento messo da parte';
+  } else {
+    const { data, error } = await sb.from('events').insert(E.eroi.map((hero_id) => ({ ...base, hero_id }))).select('id');
+    if (error) return errore(error);
+    const { error: e2 } = await sb.from('events_segreti').insert(data.map((d) => ({ event_id: d.id, esiti: segrete })));
+    if (e2) return errore(e2);
+    data.forEach((d) => notifica(d.id, 'nuovo'));
+    fatto = data.length > 1 ? `Evento inviato a ${data.length} eroi!` : 'Evento inviato!';
+  }
   S.editor = null; bozza.salva();
-  toast(data.length > 1 ? `Evento inviato a ${data.length} eroi!` : 'Evento inviato!');
+  toast(fatto);
   await caricaDatiCampagna();
   render();
+}
+
+// manda adesso un evento preparato; vero se è partito
+async function mandaProgrammato(id) {
+  const { data, error } = await sb.rpc('manda_programmato', { p_id: id });
+  if (error) { errore(error); return false; }
+  data.forEach((ev) => notifica(ev, 'nuovo'));
+  return true;
 }
 
 // ---- Master: eroi (modalità sessione) ----
@@ -1644,11 +1698,12 @@ const azioni = {
   'tira-1d': () => { const v = d4(); return tiroLibero([v], `1D: ${v}`); },
   'nuovo-evento': () => {
     const b = bozza.leggi();
-    S.editor = b?.editor || { eroi: [], luogo: '', scenario: '', opzioni: [nuovaOpzione()], risposta_libera: true };
+    S.editor = { ...nuovoEditor(), ...b?.editor };
+    for (const o of S.editor.opzioni) o.esiti.critico ||= { testo: '', effetti: [] }; // bozze salvate prima dei critici
     if (b?.editor) toast('Bozza ripresa da dove l\'avevi lasciata');
     render();
   },
-  'annulla-editor': () => { if (confirm('Buttare la bozza?')) { S.editor = null; bozza.salva(); render(); } },
+  'annulla-editor': () => { if (confirm(S.editor.id ? 'Lasciare l\'evento com\'era prima delle modifiche?' : 'Buttare la bozza?')) { S.editor = null; bozza.salva(); render(); } },
   'carica-modello': () => {
     const i = document.getElementById('modello').value;
     if (i === '') return;
@@ -1671,6 +1726,26 @@ const azioni = {
   'invia-evento': async (el) => {
     el.disabled = true;
     try { await inviaEvento(); } finally { el.disabled = false; }
+  },
+  'modifica-programmato': (el) => {
+    const p = S.programmati.find((x) => x.id === el.dataset.id), b = bozza.leggi()?.editor;
+    if (b && b.id !== p.id && !confirm('Hai una bozza non inviata: buttarla e modificare questo evento?')) return;
+    S.editor = { ...nuovoEditor(), id: p.id, eroi: p.eroi.filter(eroeDi), luogo: p.luogo || '', scenario: p.scenario, risposta_libera: p.risposta_libera,
+      opzioni: p.opzioni.map((o, i) => opzioneDaModello({ ...o, ...p.esiti[i] })),
+      quando: p.invio ? 'programma' : 'parte', invio: p.invio ? D.isoInRoma(p.invio) : '' };
+    bozza.salva(); render(); scrollTo(0, 0);
+  },
+  'manda-programmato': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per mandarlo subito')) return;
+    el.disabled = true;
+    if (await mandaProgrammato(el.dataset.id)) toast('Evento inviato!');
+    await caricaDatiCampagna(); render();
+  },
+  'elimina-programmato': async (el) => {
+    if (!confermato(el, 'Tocca di nuovo per eliminarlo')) return;
+    const { error } = await sb.from('eventi_programmati').delete().eq('id', el.dataset.id);
+    if (error) return errore(error);
+    await caricaDatiCampagna(); render();
   },
   'elimina-evento': async (el) => {
     if (!confirm('Annullare questo evento? Il giocatore non lo vedrà più.')) return;
@@ -1696,7 +1771,7 @@ const azioni = {
     await caricaDatiCampagna();
     vai(`#/c/${S.c.id}/riassunto`); // si comincia raccontando cosa è successo
   },
-  'sessione-modifica': () => { const x = sessioneViva(); S.sessioneBozza = { quando: x ? oraLocale(Date.parse(x.quando)) : '', nota: x?.nota || '' }; render(); },
+  'sessione-modifica': () => { const x = sessioneViva(); S.sessioneBozza = { quando: x ? D.isoInRoma(x.quando) : '', nota: x?.nota || '' }; render(); },
   'sessione-chiudi': () => { S.sessioneBozza = null; render(); },
   'sessione-annulla': async (el) => {
     if (!confermato(el, 'Tocca di nuovo per annullare la sessione')) return;
@@ -2064,7 +2139,7 @@ const forms = {
     avvisaGruppo('bestia');
   },
   sessione: async (f) => {
-    const quando = new Date(f.quando.value).toISOString(), nota = f.nota.value.trim();
+    const quando = D.romaInIso(f.quando.value), nota = f.nota.value.trim();
     const spostata = !S.sessione || Date.parse(S.sessione.quando) !== Date.parse(quando);
     const { error } = await sb.rpc('fissa_sessione', { p_campaign: S.c.id, p_quando: quando, p_nota: nota });
     if (error) throw error;

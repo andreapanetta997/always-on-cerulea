@@ -98,7 +98,7 @@ create table public.events (
 );
 
 -- esiti preparati dal master, nascosti al giocatore, uno per opzione:
--- {esito:{testo,effetti}} oppure {esiti:{fallimento:{...},parziale:{...},successo:{...}}} se l'opzione ha un tiro
+-- {esito:{testo,effetti}} oppure {esiti:{fallimento:{...},parziale:{...},successo:{...},critico:{...}}} se l'opzione ha un tiro
 create table public.events_segreti (
   event_id uuid primary key references public.events(id) on delete cascade,
   esiti jsonb not null default '[]'
@@ -340,6 +340,10 @@ begin
       n := case attr when 'forza' then h.forza when 'coraggio' then h.coraggio else h.intuito end;
       t := tiro_azione(n) || jsonb_build_object('attributo', attr, 'n', n);
       es := seg->'esiti'->(t->>'fascia');
+      -- due 4: vale l'esito speciale, se il master l'ha scritto
+      if (t->>'molto_riuscita')::boolean and coalesce(seg->'esiti'->'critico'->>'testo','') <> '' then
+        es := seg->'esiti'->'critico';
+      end if;
     else
       es := seg->'esito';
     end if;
@@ -762,4 +766,4 @@ alter publication supabase_realtime add table public.campaigns, public.heroes, p
 -- $c$);
 
 -- ============================ BOTTEGA (20/12/2026) ============================
--- In un progetto nuovo: esegui anche le migrazioni in supabase/migrations/ (20261220, 20261221, 20261222, 20261223, 20261224, 20261225, 20261226, 20261228) dopo questo file, in ordine.
+-- In un progetto nuovo: esegui anche le migrazioni in supabase/migrations/ (20261220, 20261221, 20261222, 20261223, 20261224, 20261225, 20261226, 20261227, 20261228) dopo questo file, in ordine.

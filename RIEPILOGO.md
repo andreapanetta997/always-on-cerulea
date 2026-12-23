@@ -245,6 +245,13 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Risposta libera:** quello che il giocatore scrive resta nella bozza del telefono (`S.libere`, insieme alle bozze del master) finché non parte. Tornare nell'app o ricevere un aggiornamento non ridisegna la pagina mentre si scrive (`ridisegnaSeLibero`), e il ridisegno rimandato aspetta che il dito si alzi dal bottone.
 - **"Perde oggetto" e "Perde segno"** tolgono una copia sola; per toglierne due si mette l'effetto due volte. Migrazione `supabase/migrations/20261226_togli_una_copia.sql`.
 
+## Eventi programmati e critici (23/12/2026)
+
+- **Eventi preparati** (tabella `eventi_programmati`, la legge solo il master): nell'editor dell'evento si sceglie "Subito", "Scelgo giorno e ora" o "Lo tengo da parte". Finché non partono si possono modificare, eliminare o mandare subito (`manda_programmato`). Le date sono sempre in ora italiana, anche con il telefono in un altro fuso (`romaInIso`, `isoInRoma`, `dataRoma` in `data.js`).
+- **Invio:** il cron `eventi-programmati` chiama ogni minuto `invia_programmati()`, che crea un evento per ogni eroe e poi chiama la funzione `notifica` (azione `programmati`, col segreto `x-cron`). Se gli eroi scelti non esistono più, l'evento torna "da parte". Il cron `pulizia-registro-cron` tiene 7 giorni di registro.
+- **Due 4 (molto riuscita):** ogni scelta con tiro ha un quarto esito facoltativo, `esiti.critico` in `events_segreti`. Se è vuoto vale l'esito del 4. Serve un attributo da almeno 2 dadi.
+- **Migrazione:** `supabase/migrations/20261227_eventi_programmati.sql` (ridefinisce `rispondi_evento`), poi i due cron in fondo al file e ripubblicare `notifica`.
+
 ## Prossima sessione ed eroe in pausa (23/12/2026)
 
 - **Prossima sessione:** il master la fissa da Eventi (`fissa_sessione`, tabella `sessioni`: una riga per campagna, data e nota). Tutti vedono data e conto alla rovescia in Avventure e in Home; i giocatori rispondono Ci sono / Forse / Non posso (`rispondi_sessione`, tabella `presenze`). La risposta vale per la data in cui è stata data: se il master sposta la sessione si richiede a tutti. Notifica: Edge Function `notifica`, azione `gruppo`, tipo `sessione`.

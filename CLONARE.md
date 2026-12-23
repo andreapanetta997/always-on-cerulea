@@ -66,7 +66,7 @@ Il file `.vercelignore` esclude dal sito pubblicato tutto ciò che non serve all
      `insert into app_secrets values ('vapid_public','...'), ('vapid_private','...');`
    - Crea il segreto del cron: `insert into app_secrets values ('cron_secret', encode(gen_random_bytes(24),'hex'));`
    - Pubblica la Edge Function `notifica` dal file `supabase/functions/notifica/index.ts` con **verify_jwt = false**: la funzione controlla da sola chi la chiama.
-   - Crea il promemoria serale con il comando `cron.schedule(...)` scritto in fondo a `schema.sql`, sostituendo l'id del progetto.
+   - Crea il promemoria serale con il comando `cron.schedule(...)` scritto in fondo a `schema.sql`, sostituendo l'id del progetto. Fai lo stesso con i due cron in fondo a `supabase/migrations/20261227_eventi_programmati.sql` (eventi programmati).
    - **Authentication → Providers → Email**: disattiva *Confirm email*, perché gli indirizzi email sono finti (vedi sotto).
    - **Authentication → URL Configuration**: *Site URL* = indirizzo Vercel della nuova app.
 3. **App**: in `app.js`, righe 11–12, sostituisci `SUPABASE_URL` e `SUPABASE_KEY` con l'URL e la chiave pubblica (anon/publishable) del nuovo progetto.
@@ -162,6 +162,7 @@ Il trigger `blocca_campi_eroe` impedisce al giocatore di cambiare dall'app nome,
 - `prova`: manda una notifica di prova a chi la chiede.
 - `evento`: con `tipo` uguale a `nuovo` o `risolto` avvisa il giocatore; con `risposta` avvisa il master.
 - `promemoria`: la chiama pg_cron alle 18:00 UTC con l'intestazione `x-cron`; avvisa chi non ha ancora giocato il minigioco.
+- `programmati`: la chiama pg_cron con `x-cron` quando partono degli eventi programmati; avvisa i giocatori che li ricevono.
 - `tesoro`: avvisa il master; la chiama chi ha trovato il tesoro, e una volta sola.
 - `gruppo` con `tipo` uguale a `strada` o `bestia`: avvisa tutti i giocatori; la chiama solo il master.
 - `bestia_abbattuta`: avvisa il master e i compagni; la chiama chi ha dato il colpo finale, e una volta sola.
