@@ -251,4 +251,11 @@ Nel database ci sono l'utente "Test", la campagna "Prova" e l'eroe "Iros" (Elfo)
 - **Togliere un messaggio:** chi l'ha scritto o il master (`falo_togli`). I doni non si tolgono e compaiono nel Diario del master.
 - **Notifiche** (Edge Function `notifica`, azione `falo`): un dono avvisa chi lo riceve; un messaggio avvisa tutti, ma solo se al falò nessuno scriveva da 10 minuti.
 - **Gemme e chiavi protette:** il trigger `blocca_gemme_chiavi` rifiuta le modifiche dirette dei giocatori; nella scheda i tasti + e − di gemme e chiavi li vede solo il master.
-- **Migrazione:** `supabase/migrations/20261227_falo_gemme.sql`, poi ripubblicare la funzione `notifica`.
+- **Migrazione:** `supabase/migrations/20261228_falo_gemme.sql`, poi ripubblicare la funzione `notifica`.
+
+## Eventi programmati e critici (23/12/2026)
+
+- **Eventi preparati** (tabella `eventi_programmati`, la legge solo il master): nell'editor dell'evento si sceglie "Subito", "Scelgo giorno e ora" o "Lo tengo da parte". Finché non partono si possono modificare, eliminare o mandare subito (`manda_programmato`). Le date sono sempre in ora italiana, anche con il telefono in un altro fuso (`romaInIso`, `isoInRoma`, `dataRoma` in `data.js`).
+- **Invio:** il cron `eventi-programmati` chiama ogni minuto `invia_programmati()`, che crea un evento per ogni eroe e poi chiama la funzione `notifica` (azione `programmati`, col segreto `x-cron`). Se gli eroi scelti non esistono più, l'evento torna "da parte". Il cron `pulizia-registro-cron` tiene 7 giorni di registro.
+- **Due 4 (molto riuscita):** ogni scelta con tiro ha un quarto esito facoltativo, `esiti.critico` in `events_segreti`. Se è vuoto vale l'esito del 4. Serve un attributo da almeno 2 dadi.
+- **Migrazione:** `supabase/migrations/20261227_eventi_programmati.sql` (ridefinisce `rispondi_evento`), poi i due cron in fondo al file e ripubblicare `notifica`.

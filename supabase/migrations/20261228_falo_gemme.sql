@@ -4,7 +4,7 @@
 --   regalano gemme, cibo, bombe e oggetti della borsa. Scrive solo il server.
 -- - Gemme e chiavi: il giocatore non le cambia più dall'app; le cambiano le
 --   funzioni del gioco (premi, bottega, dungeon, doni) e il master.
--- Va dopo 20261225 (non tocca applica_effetti). Poi ripubblicare la funzione `notifica` (azione `falo`).
+-- Va dopo 20261227 (non tocca applica_effetti). Poi ripubblicare la funzione `notifica` (azione `falo`).
 -- =====================================================================
 
 -- ---------- gemme e chiavi protette ----------
