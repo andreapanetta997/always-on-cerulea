@@ -1,5 +1,5 @@
 // Edge Function "notifica" (Supabase), versione pubblicata il 19/12/2026.
-// Deploy con verify_jwt = false: fa da sola il controllo (token utente, oppure segreto x-cron per il promemoria).
+// Deploy con verify_jwt = false: fa da sola il controllo (token utente, oppure segreto x-cron per promemoria ed eventi programmati).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -73,16 +73,26 @@ async function promemoria() {
   return { giocatori: perGiocatore.size, inviate };
 }
 
+// Eventi programmati appena partiti (chiamato da pg_cron): avvisa il giocatore di ognuno
+async function programmati(ids: string[]) {
+  const { data: evs } = await admin.from("events").select("id, luogo, scenario, heroes(player_id)").in("id", ids);
+  let inviate = 0;
+  for (const ev of evs ?? []) inviate += await invia(ev.heroes.player_id, avvisoEvento(ev));
+  return { eventi: evs?.length ?? 0, inviate };
+}
+const avvisoEvento = (ev: { id: string; luogo: string | null; scenario: string }) =>
+  ({ title: ev.luogo ? `📍 ${ev.luogo}` : "Nuova avventura!", body: ev.scenario.slice(0, 140), url: `/?evento=${ev.id}` });
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const body = await req.json().catch(() => ({}));
     if (body.action === "chiave") return json({ publicKey: (await chiavi()).pub });
 
-    if (body.action === "promemoria") {
+    if (body.action === "promemoria" || body.action === "programmati") {
       const { cron_secret } = await segreti(["cron_secret"]);
       if (!cron_secret || req.headers.get("x-cron") !== cron_secret) return json({ error: "non autorizzato" }, 403);
-      return json(await promemoria());
+      return json(body.action === "promemoria" ? await promemoria() : await programmati(body.eventi ?? []));
     }
 
     const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
@@ -156,7 +166,7 @@ Deno.serve(async (req) => {
       const url = `/?evento=${ev.id}`;
       if (body.tipo === "nuovo" && me === master) {
         target = player;
-        payload = { title: ev.luogo ? `📍 ${ev.luogo}` : "Nuova avventura!", body: ev.scenario.slice(0, 140), url };
+        payload = avvisoEvento(ev);
       } else if (body.tipo === "risolto" && me === master) {
         target = player;
         payload = { title: "Il master ha risposto", body: (ev.esito ?? "").slice(0, 140), url };
